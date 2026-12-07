@@ -5,6 +5,7 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as Struct from "effect/Struct";
 import { Tool, Toolkit } from "effect/ai";
 import * as EnvironmentTheme from "../../../environmentTheme.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -12,6 +13,8 @@ import * as ThreadCommandExecutor from "../../../orchestration-v2/ThreadCommandE
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 
 const Appearance = Schema.Literals(["light", "dark", "system"]);
+// Code colors stay a theme-file field: advertising them here costs every agent context.
+const AgentThemeFile = EnvironmentThemeFile.mapFields(Struct.omit(["syntax"]));
 
 const shared = {
   failure: OrchestratorMcpFailure,
@@ -44,7 +47,7 @@ const ThemeReadTool = Tool.make("t3_theme_read", {
         hasBackground: Schema.Boolean,
       }),
     ),
-    theme: Schema.optionalKey(EnvironmentThemeFile),
+    theme: Schema.optionalKey(AgentThemeFile),
     themesDir: Schema.String,
     guide: Schema.String,
   }),
@@ -58,7 +61,7 @@ const ThemeSetTool = Tool.make("t3_theme_set", {
     "Restyle T3 Code itself, only when the user asks. With `theme`, publish it as `themeId` (same id updates it) and switch this server's web app and this machine's desktop app to it, not remote desktop apps. Without `theme`, switch to a built-in or published `themeId`. `appearance` sets light, dark, or system mode. Live full-access or default caller thread only.",
   parameters: Schema.Struct({
     themeId: Schema.optionalKey(EnvironmentThemeId),
-    theme: Schema.optionalKey(EnvironmentThemeFile),
+    theme: Schema.optionalKey(AgentThemeFile),
     appearance: Schema.optionalKey(Appearance),
   }),
   success: Schema.Struct({

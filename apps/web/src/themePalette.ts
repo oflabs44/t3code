@@ -331,6 +331,7 @@ function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefinition {
       variantColors,
     );
   }
+  const syntax = parseThemeSyntax(theme.syntax);
 
   return {
     id: theme.id,
@@ -348,6 +349,7 @@ function environmentThemeDefinition(theme: EnvironmentTheme): ThemeDefinition {
     theme.variants === undefined
       ? { managed: true }
       : {}),
+    ...(syntax ? { syntax } : {}),
     ...(theme.css ? { css: theme.css } : {}),
   };
 }

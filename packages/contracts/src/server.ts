@@ -1016,6 +1016,16 @@ const EnvironmentThemeColors = Schema.Record(
 
 export const THEME_CSS_MAX_LENGTH = 100_000;
 
+/** Code colors by Highlights token type, as in an exported theme file. */
+const EnvironmentThemeSyntax = Schema.Record(
+  Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_.]{0,63}$/)),
+  Schema.Struct({
+    color: Schema.optional(Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/))),
+    font_style: Schema.optional(Schema.Literals(["italic", "normal"])),
+    font_weight: Schema.optional(Schema.Literals([400, 700])),
+  }),
+);
+
 const environmentThemeFields = {
   version: Schema.optional(Schema.Literal(1)),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(48)),
@@ -1028,6 +1038,12 @@ const environmentThemeFields = {
     Schema.Struct({
       light: Schema.optional(EnvironmentThemeColors),
       dark: Schema.optional(EnvironmentThemeColors),
+    }),
+  ),
+  syntax: Schema.optional(
+    Schema.Struct({
+      light: Schema.optional(EnvironmentThemeSyntax),
+      dark: Schema.optional(EnvironmentThemeSyntax),
     }),
   ),
   /** Custom styles for web and desktop clients. */
