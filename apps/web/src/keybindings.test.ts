@@ -581,7 +581,12 @@ describe("two-step shortcuts", () => {
     const options = { platform: "Linux", context: { terminalFocus: true } };
     assert.isNull(resolveShortcutCommand(event({ key: "n" }), bindings, options));
     assert.isNull(resolveShortcutCommand(event({ key: "b", ctrlKey: true }), bindings, options));
-    assert.isFalse(isSidebarToggleShortcut(event({ key: "b", ctrlKey: true }), bindings, options));
+    assert.isFalse(
+      isSidebarToggleShortcut(event({ key: "b", ctrlKey: true }), bindings, {
+        platform: "Linux",
+        context: { terminalFocus: false },
+      }),
+    );
     assert.isNull(shortcutLabelForCommand(bindings, "sidebar.toggle", "Linux"));
     // Cmd+B is no prefix on macOS, so the default sidebar toggle stays.
     assert.strictEqual(shortcutLabelForCommand(bindings, "sidebar.toggle", "MacIntel"), "\u2318B");

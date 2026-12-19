@@ -4,21 +4,25 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { fakeTimers } from "../test/render";
-import { activeChordPrefix, getKeybindingChordState, handleChordKeyDown } from "./keybindingChords";
+import { getKeybindingChordState, handleChordKeyDown } from "./keybindingChords";
 import { resolveShortcutCommand } from "./keybindings";
 
 const keybindings = compileResolvedKeybindingsConfig([
   { key: "ctrl+b", command: "sidebar.toggle" },
   { key: "ctrl+b n", command: "chat.new" },
+  { key: "ctrl+b ctrl+n", command: "chat.newLocal" },
+  { key: "ctrl+b t", command: "chat.newWithoutProject", when: "false" },
 ]);
 
 // The app installs the chord handler in the capture phase and resolves commands as keys bubble.
 function listen(stack: DisposableStack) {
   const commands: KeybindingCommand[] = [];
-  const capture = (event: KeyboardEvent) => handleChordKeyDown(event, keybindings);
+  const capture = (event: KeyboardEvent) => handleChordKeyDown(event, window, keybindings);
   const bubble = (event: KeyboardEvent) => {
     const command = resolveShortcutCommand(event, keybindings);
-    if (command) commands.push(command);
+    if (!command) return;
+    event.preventDefault();
+    commands.push(command);
   };
   window.addEventListener("keydown", capture, true);
   window.addEventListener("keydown", bubble);
@@ -29,33 +33,39 @@ function listen(stack: DisposableStack) {
   return commands;
 }
 
-function focusedTerminalStandIn(stack: DisposableStack) {
+// Stands in for the terminal or an editor: a focused widget with its own key handler.
+function focusedWidget(stack: DisposableStack) {
   const textarea = document.createElement("textarea");
-  const seen: Array<{ key: string; isTrusted: boolean; chordActive: boolean }> = [];
+  const seen: string[] = [];
   textarea.addEventListener("keydown", (event) => {
     // A modifier alone starts nothing, so it reaches the widget as usual.
-    if (event.key === "Control") return;
-    seen.push({ key: event.key, isTrusted: event.isTrusted, chordActive: !!activeChordPrefix() });
+    if (event.key !== "Control") seen.push(event.key);
   });
   document.body.append(textarea);
   stack.defer(() => textarea.remove());
   return { textarea, seen };
 }
 
+function press(init: KeyboardEventInit) {
+  const event = new KeyboardEvent("keydown", { ...init, bubbles: true, cancelable: true });
+  window.dispatchEvent(event);
+  return event;
+}
+
 describe("two-step shortcuts", () => {
-  it("run the command, shadow the prefix's one-step rule, and type neither key", async () => {
+  it("run the command, shadow the prefix's one-step rule, and keep both keys from the focused widget", async () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux");
     using stack = new DisposableStack();
     const commands = listen(stack);
-    const { textarea, seen } = focusedTerminalStandIn(stack);
+    const { textarea, seen } = focusedWidget(stack);
 
     await userEvent.click(textarea);
     await userEvent.keyboard("{Control>}b{/Control}n");
+    await userEvent.keyboard("{Control>}b{/Control}{Control>}n{/Control}");
 
-    expect(commands).toEqual(["chat.new"]);
+    expect(commands).toEqual(["chat.new", "chat.newLocal"]);
     expect(textarea.value).toBe("");
-    // Like xterm, the focused widget never sees a real key; only the clone the app resolves.
-    expect(seen).toEqual([{ key: "n", isTrusted: false, chordActive: true }]);
+    expect(seen).toEqual([]);
     expect(getKeybindingChordState().kind).toBe("idle");
   });
 
@@ -63,7 +73,7 @@ describe("two-step shortcuts", () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux");
     using stack = new DisposableStack();
     const commands = listen(stack);
-    const { textarea } = focusedTerminalStandIn(stack);
+    const { textarea } = focusedWidget(stack);
 
     await userEvent.click(textarea);
     await userEvent.keyboard("{Control>}b{/Control}x");
@@ -73,20 +83,37 @@ describe("two-step shortcuts", () => {
     expect(textarea.value).toBe("n");
   });
 
-  it("end the wait after a timeout", () => {
+  it("keep waiting while the prefix key is held, and stop after a timeout", () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux");
     using stack = new DisposableStack();
     using _timers = fakeTimers();
     const commands = listen(stack);
 
-    const prefix = new KeyboardEvent("keydown", { key: "b", ctrlKey: true, cancelable: true });
-    window.dispatchEvent(prefix);
-    expect(prefix.defaultPrevented).toBe(true);
+    expect(press({ key: "b", ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(press({ key: "b", ctrlKey: true, repeat: true }).defaultPrevented).toBe(true);
+    press({ key: "n" });
+    expect(commands).toEqual(["chat.new"]);
+
+    press({ key: "b", ctrlKey: true });
     expect(getKeybindingChordState().kind).toBe("awaiting-second-key");
     vi.advanceTimersByTime(1500);
     expect(getKeybindingChordState().kind).toBe("idle");
+    press({ key: "n" });
+    expect(commands).toEqual(["chat.new"]);
+  });
 
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", cancelable: true }));
+  it("show that a complete shortcut runs nothing here", () => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux");
+    using stack = new DisposableStack();
+    using _timers = fakeTimers();
+    const commands = listen(stack);
+
+    press({ key: "b", ctrlKey: true });
+    press({ key: "t" });
+
     expect(commands).toEqual([]);
+    expect(getKeybindingChordState().kind).toBe("no-command");
+    vi.advanceTimersByTime(1200);
+    expect(getKeybindingChordState().kind).toBe("idle");
   });
 });

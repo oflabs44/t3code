@@ -591,7 +591,8 @@ export function isSidebarToggleShortcut(
   options?: ShortcutResolveOptions,
 ): boolean {
   if (!matchesCommandShortcut(event, keybindings, "sidebar.toggle", options)) return false;
-  // A focused terminal owns Ctrl chords, such as tmux's Ctrl+B prefix; Cmd never reaches it.
+  // A focused terminal owns Ctrl combinations, such as tmux's Ctrl+B prefix, except the second
+  // key of an app two-step shortcut; Cmd never reaches it.
   return !(
     event.ctrlKey &&
     activeChordPrefix() === null &&

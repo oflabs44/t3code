@@ -209,6 +209,19 @@ describe("KeybindingsSettings.logic", () => {
     }
   });
 
+  it("keeps a two-step row's prefix in the key it removes or replaces", () => {
+    const rows = buildKeybindingRows(
+      compileResolvedKeybindingsConfig([
+        { key: "mod+r", command: "chat.new" },
+        { key: "ctrl+b mod+r", command: "chat.new" },
+      ]),
+      "Linux",
+    );
+    expect(rows.filter((row) => row.command === "chat.new").map((row) => row.key)).toEqual(
+      expect.arrayContaining(["mod+r", "ctrl+b mod+r"]),
+    );
+  });
+
   it("serializes shortcuts and when expressions for upserts", () => {
     expect(
       shortcutToKeybindingInput({

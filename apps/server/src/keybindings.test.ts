@@ -94,7 +94,8 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           modKey: false,
         },
       });
-      for (const invalid of ["ctrl+b n m", "ctrl+b shift", "shift n"]) {
+      // A prefix without Ctrl, Cmd or Alt would swallow typing everywhere.
+      for (const invalid of ["ctrl+b n m", "ctrl+b shift", "shift n", "g n", "shift+g n"]) {
         assert.isNull(SharedKeybindings.parseKeybindingShortcut(invalid), invalid);
       }
     }),

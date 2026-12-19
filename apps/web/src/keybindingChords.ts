@@ -23,26 +23,42 @@ const MODIFIER_KEYS: ReadonlySet<string> = new Set([
   "Shift",
 ]);
 
+const NO_COMMAND_HINT_MS = 1200;
+
 /**
- * Two-step shortcuts ("ctrl+b n"). The first step only starts the wait; the second key is
- * re-dispatched as a clone while `dispatching-second-key` holds, so every existing matcher
- * resolves it against the two-step rules of that prefix and nothing else.
+ * Two-step shortcuts ("ctrl+b n"), per window. The first step only starts the wait; the second
+ * key is re-dispatched on the window as a clone while `dispatching-second-key` holds, so
+ * `resolveShortcutCommand` and the `is*Shortcut` helpers resolve it only against the two-step
+ * rules of that prefix. `no-command` shows briefly that a complete shortcut ran nothing here.
  */
 export type KeybindingChordState =
   | { readonly kind: "idle" }
   | {
       readonly kind: "awaiting-second-key";
+      readonly view: Window;
       readonly prefix: KeybindingShortcutStep;
       readonly timeout: ReturnType<typeof setTimeout>;
     }
-  | { readonly kind: "dispatching-second-key"; readonly prefix: KeybindingShortcutStep };
+  | {
+      readonly kind: "dispatching-second-key";
+      readonly view: Window;
+      readonly prefix: KeybindingShortcutStep;
+    }
+  | {
+      readonly kind: "no-command";
+      readonly view: Window;
+      readonly shortcut: KeybindingShortcut;
+      readonly timeout: ReturnType<typeof setTimeout>;
+    };
 
 const IDLE: KeybindingChordState = { kind: "idle" };
 let state: KeybindingChordState = IDLE;
 const subscribers = new Set<() => void>();
 
 function transition(next: KeybindingChordState): void {
-  if (state.kind === "awaiting-second-key") clearTimeout(state.timeout);
+  if (state.kind === "awaiting-second-key" || state.kind === "no-command") {
+    clearTimeout(state.timeout);
+  }
   state = next;
   for (const subscriber of subscribers) subscriber();
 }
@@ -56,7 +72,6 @@ export function subscribeKeybindingChordState(subscriber: () => void): () => voi
   return () => subscribers.delete(subscriber);
 }
 
-/** The prefix whose second key is being dispatched now, or null outside that dispatch. */
 export function activeChordPrefix(): KeybindingShortcutStep | null {
   return state.kind === "dispatching-second-key" ? state.prefix : null;
 }
@@ -95,7 +110,6 @@ export function isPressedPrefix(
   );
 }
 
-/** The step of a two-step shortcut that this event completes, ignoring its prefix. */
 export function shortcutFinalStep(shortcut: KeybindingShortcut): KeybindingShortcutStep {
   const { prefix: _, ...step } = shortcut;
   return step;
@@ -115,16 +129,18 @@ function matchingChordPrefix(
   return prefixes.find((prefix) => matcher.matches(prefix)) ?? null;
 }
 
-function completesChord(
+function completedChord(
   event: KeyboardEvent,
   keybindings: ResolvedKeybindingsConfig,
   prefix: KeybindingShortcutStep,
-): boolean {
+): KeybindingShortcut | null {
   const matcher = eventMatcher(event);
-  return keybindings.some(
-    ({ shortcut }) =>
-      isPressedPrefix(shortcut.prefix, prefix, navigator.platform) &&
-      matcher.matches(shortcutFinalStep(shortcut)),
+  return (
+    keybindings.find(
+      ({ shortcut }) =>
+        isPressedPrefix(shortcut.prefix, prefix, navigator.platform) &&
+        matcher.matches(shortcutFinalStep(shortcut)),
+    )?.shortcut ?? null
   );
 }
 
@@ -133,10 +149,10 @@ function consume(event: KeyboardEvent): void {
   event.stopImmediatePropagation();
 }
 
-// A clone is untrusted, so the browser types nothing for it; handlers still see the same key.
-function cloneKeyDown(event: KeyboardEvent): KeyboardEvent {
-  const view = (event.view ?? window) as Window & typeof globalThis;
-  return new view.KeyboardEvent("keydown", {
+// A clone is untrusted, so the browser types nothing for it. It goes to the window, not the
+// focused element, so editors, menus and the terminal never act on it; only window listeners do.
+function dispatchClone(event: KeyboardEvent, view: Window): KeyboardEvent {
+  const clone = new (view as Window & typeof globalThis).KeyboardEvent("keydown", {
     key: event.key,
     code: event.code,
     location: event.location,
@@ -148,27 +164,31 @@ function cloneKeyDown(event: KeyboardEvent): KeyboardEvent {
     modifierAltGraph: event.getModifierState("AltGraph"),
     bubbles: true,
     cancelable: true,
-    composed: true,
-    view: event.view,
+    view,
   });
+  view.dispatchEvent(clone);
+  return clone;
 }
 
 /**
  * Window capture-phase keydown handler. It runs before focused widgets such as the terminal,
- * so both steps are taken before xterm or an input sees them.
+ * so they never see the real keys of a two-step shortcut.
  */
 export function handleChordKeyDown(
   event: KeyboardEvent,
+  view: Window,
   keybindings: ResolvedKeybindingsConfig,
 ): void {
   if (state.kind === "dispatching-second-key") return;
   if (event.isComposing || event.keyCode === 229 || MODIFIER_KEYS.has(event.key)) return;
-  if (state.kind === "idle") {
+  if (state.kind === "awaiting-second-key" && state.view !== view) transition(IDLE);
+  if (state.kind !== "awaiting-second-key") {
     const prefix = matchingChordPrefix(event, keybindings);
     if (!prefix) return;
     consume(event);
     transition({
       kind: "awaiting-second-key",
+      view,
       prefix,
       timeout: setTimeout(() => transition(IDLE), SECOND_KEY_TIMEOUT_MS),
     });
@@ -176,14 +196,28 @@ export function handleChordKeyDown(
   }
   const { prefix } = state;
   consume(event);
-  if (normalizeEventKey(event.key) === "escape" || !completesChord(event, keybindings, prefix)) {
+  // Holding the prefix key repeats it; the wait goes on.
+  if (event.repeat && eventMatcher(event).matches(prefix)) return;
+  const shortcut =
+    normalizeEventKey(event.key) === "escape" ? null : completedChord(event, keybindings, prefix);
+  if (!shortcut) {
     transition(IDLE);
     return;
   }
-  transition({ kind: "dispatching-second-key", prefix });
+  transition({ kind: "dispatching-second-key", view, prefix });
+  let handled = true;
   try {
-    (event.target ?? event.view ?? window).dispatchEvent(cloneKeyDown(event));
+    handled = dispatchClone(event, view).defaultPrevented;
   } finally {
-    transition(IDLE);
+    transition(
+      handled
+        ? IDLE
+        : {
+            kind: "no-command",
+            view,
+            shortcut,
+            timeout: setTimeout(() => transition(IDLE), NO_COMMAND_HINT_MS),
+          },
+    );
   }
 }

@@ -36,6 +36,8 @@ vi.mock(import("~/state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1", when: "!previewFocus" },
     { key: "ctrl+e", command: "thread.next", when: "!terminalFocus" },
     { key: "ctrl+q", command: "thread.previous", when: "!terminalFocus" },
+    { key: "ctrl+b n", command: "thread.next" },
+    { key: "ctrl+b enter", command: "thread.next" },
   ]);
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -86,4 +88,39 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   input.focus();
   await userEvent.keyboard("{Meta>}1{/Meta}");
   expect(router.history.location.pathname).toBe(path(second.id));
+});
+
+it("runs two-step shortcuts without typing or sending their second key", async () => {
+  const threads = ["thread-a", "thread-b", "thread-c"].map((id) => threadWithHistory(id, 1));
+  const [first, second, third] = threads;
+  using _environment = installFakeEnvironment(threads);
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const path = (id: string) => `/${ENVIRONMENT_ID}/${id}`;
+  const router = getRouter(createMemoryHistory({ initialEntries: [path(first!.id)] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const composer = page.getByTestId("composer-editor");
+  await expect.element(composer).toBeVisible();
+
+  // With focus on the page, a typed letter would go to the composer.
+  (document.activeElement as HTMLElement | null)?.blur();
+  await userEvent.keyboard("{Control>}b{/Control}n");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(second!.id)));
+  await expect.element(composer).toHaveTextContent("");
+
+  // Enter is the composer's send key; the second key of a two-step shortcut never reaches it.
+  await userEvent.click(composer);
+  await userEvent.keyboard("hello");
+  await userEvent.keyboard("{Control>}b{/Control}{Enter}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(third!.id)));
+  await router.navigate({ to: path(second!.id) });
+  await expect.element(composer).toHaveTextContent("hello");
 });

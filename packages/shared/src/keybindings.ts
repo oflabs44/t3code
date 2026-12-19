@@ -208,7 +208,9 @@ export function parseKeybindingShortcut(value: string): KeybindingShortcut | nul
   if (steps.length !== 2) return null;
   const prefix = parseKeybindingStep(steps[0]!);
   const shortcut = parseKeybindingStep(steps[1]!);
-  return prefix && shortcut ? { ...shortcut, prefix } : null;
+  // A prefix is caught everywhere, so one without Ctrl, Cmd or Alt would swallow normal typing.
+  const typesText = prefix && !(prefix.ctrlKey || prefix.metaKey || prefix.modKey || prefix.altKey);
+  return prefix && shortcut && !typesText ? { ...shortcut, prefix } : null;
 }
 
 function parseKeybindingStep(value: string): KeybindingShortcutStep | null {
