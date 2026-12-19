@@ -1,6 +1,7 @@
 import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { trimMessageText } from "./model.ts";
 import { parseUrl } from "./url.ts";
+import { forkIdentity } from "./forkIdentity.ts";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
@@ -230,7 +231,8 @@ export function buildNewThreadLink(input: {
   return url.toString();
 }
 
-const APP_SCHEME = /^t3code(?:-[a-z]+)?:$/;
+// Fork hook: the fork desktop app receives links on its own scheme too.
+const APP_SCHEME = new RegExp(`^(?:t3code|${forkIdentity.urlScheme})(?:-[a-z]+)?:$`);
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
 export function promptLinkAppPath(
