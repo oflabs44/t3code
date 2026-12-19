@@ -48,7 +48,7 @@ node scripts/fork-install.ts desktop
 
 This builds `release/Ola-Code-<version>-x86_64.AppImage`. The build uses this machine's glibc, so the AppImage runs only on this machine or one with the same or a newer glibc. Do not distribute it. Release builds keep their glibc limit.
 
-The desktop app has its own profile and data, starts its own server on port 3780 (or the next free port), and adds the `ola-code` command. It registers only `ola-code` links, so `t3code` links (pairing links, T3 Connect sign-in) still open the official app. Ola Code does not act on links of its own yet.
+The desktop app has its own profile and data, starts its own server on port 3780 (or the next free port), and adds the `ola-code` command. It registers only `ola-code` links and opens them, for example `ola-code://pair?...` or `ola-code://new?prompt=...`. `t3code` links, including the pairing links that `ola-code pair` prints for the official apps, still open the official app. T3 Connect sign-in does not work in the Ola Code desktop app, because it returns through a `t3code` link.
 
 ## Icons
 
