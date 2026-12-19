@@ -3074,7 +3074,12 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     const repoRoot = yield* RepoRoot;
     buildConfig.afterPack = path.join(repoRoot, "scripts/linux-after-pack.ts");
     buildConfig.linux = {
-      target: target === "AppImage" ? [target, "deb"] : [target],
+      // A build for this machine only (`T3CODE_HOST_ONLY_BUILD=1`) needs no .deb package.
+      target:
+        target === "AppImage" &&
+        (yield* Config.String("T3CODE_HOST_ONLY_BUILD").pipe(Config.withDefault(""))) !== "1"
+          ? [target, "deb"]
+          : [target],
       executableName: forkIdentity.serviceName,
       icon: "icons",
       category: "Development",

@@ -200,7 +200,8 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const assets = yield* DesktopAssets.DesktopAssets;
 
-  // Fork hook: register the fork's own scheme, so the official app keeps its `t3code` links.
+  // Fork hook: the OS sends the fork its own scheme and the official app keeps `t3code` links.
+  // Pages still load from the internal `t3code://app`, which servers allow as an origin.
   const scheme = environment.isDevelopment
     ? ElectronProtocol.getDesktopScheme(true)
     : forkIdentity.urlScheme;

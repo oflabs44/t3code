@@ -52,7 +52,7 @@ function hasCommand(name: string) {
   return NodeChildProcess.spawnSync("sh", ["-c", `command -v ${name}`]).status === 0;
 }
 
-/** `0.1.17-ola.20261219120000`: newer than every earlier build, and matched to its upstream release. */
+/** `0.1.17-ola.20261219120000`: newer than every earlier fork build, on its upstream release. */
 function buildVersion() {
   const tag = output("git", [
     "describe",
@@ -118,23 +118,26 @@ function buildServerArchive(version: string, workDir: string) {
   return NodePath.join(outputDir, archive);
 }
 
-/** Unpacks into `<home>/runtime/versions/<version>`, the layout the service install reuses. */
-function installRuntime(archive: string, home: string) {
+/**
+ * Unpacks into `<home>/runtime/versions/<version>`, the layout the service install reuses. The
+ * database is backed up before the new version is published, while the old one still runs.
+ */
+async function installRuntime(archive: string, home: string) {
   const versionsDir = NodePath.join(home, "runtime", "versions");
   NodeFS.mkdirSync(versionsDir, { recursive: true });
   const staging = NodeFS.mkdtempSync(NodePath.join(versionsDir, ".staging-"));
   try {
     run("tar", ["-xzf", archive, "-C", staging, "--strip-components=1"]);
-    // Prints `t3 v<version>`.
-    const version = output(NodePath.join(staging, "t3"), ["--version"])
-      .split(/\s+/)
-      .at(-1)!
-      .replace(/^v/, "");
+    // Prints `t3 v<version>`. The version names a folder that is replaced, so check it.
+    const printed = output(NodePath.join(staging, "t3"), ["--version"]);
+    const version = /^\S+ v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(printed)?.[1];
+    if (version === undefined) fail(`The new runtime printed an unexpected version: ${printed}`);
     const versionDir = NodePath.join(versionsDir, version);
     if (NodeFS.existsSync(NodePath.join(versionDir, ".install-complete"))) {
       console.log(`${version} is already installed.`);
       return { version, versionDir };
     }
+    await backupDatabase(home, version);
     NodeFS.writeFileSync(NodePath.join(staging, ".install-complete"), `${version}\n`);
     NodeFS.rmSync(versionDir, { recursive: true, force: true });
     NodeFS.renameSync(staging, versionDir);
@@ -144,10 +147,12 @@ function installRuntime(archive: string, home: string) {
   }
 }
 
-/** A consistent copy of the live database, taken while the old version still runs. */
 async function backupDatabase(home: string, version: string) {
   const database = NodePath.join(home, "userdata", "statev2.sqlite");
-  if (!NodeFS.existsSync(database)) return undefined;
+  if (!NodeFS.existsSync(database)) {
+    console.log(`No database at ${database} yet, so there is nothing to back up.`);
+    return;
+  }
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   const target = NodePath.join(home, "backups", `${stamp}-before-${version}`, "statev2.sqlite");
   NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true, mode: 0o700 });
@@ -157,7 +162,7 @@ async function backupDatabase(home: string, version: string) {
   } finally {
     source.close();
   }
-  return target;
+  console.log(`Database backup: ${target}`);
 }
 
 /** Keeps every value the user set; adds only what a first install needs. */
@@ -195,15 +200,19 @@ async function installServer(flags: Record<string, string | undefined>) {
       : buildServerArchive(buildVersion(), workDir);
 
     step(`Installing into ${home}`);
-    const { version, versionDir } = installRuntime(archive, home);
-    const backup = await backupDatabase(home, version);
-    if (backup !== undefined) console.log(`Database backup: ${backup}`);
+    const { version, versionDir } = await installRuntime(archive, home);
     prepareServiceEnv(home, port);
 
     const executable = NodePath.join(versionDir, "t3");
     const env = childEnv({ T3CODE_HOME: home, T3CODE_INSTALL_BIN_DIR: binDir });
-    run(executable, ["install"], env);
-    run(executable, ["service", "install", "--base-dir", home], env);
+    try {
+      run(executable, ["install"], env);
+      run(executable, ["service", "install", "--base-dir", home], env);
+    } catch {
+      fail(
+        `${version} is unpacked in ${versionDir}, but setting up the command or service failed (see above). Run this command again to retry.`,
+      );
+    }
     step(
       `${forkIdentity.name} ${version} is installed. Run \`${forkIdentity.cliCommand} service status\` to check it.`,
     );

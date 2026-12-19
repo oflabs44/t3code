@@ -52,6 +52,7 @@ import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import { hostShellWord } from "./invocation.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 import * as CliService from "./service.ts";
+import { FORK_UPDATES_DISABLED_MESSAGE, forkIdentity } from "@t3tools/shared/forkIdentity";
 
 export class CliUpdateError extends Schema.TaggedError<CliUpdateError>()("CliUpdateError", {
   reason: Schema.String,
@@ -380,6 +381,10 @@ export const updateCommand = Command.make("update", {
   ),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
+      // Fork hook: refuse before announcing an update that can never be installed.
+      if (!forkIdentity.installsOfficialReleases) {
+        return yield* new CliUpdateError({ reason: FORK_UPDATES_DISABLED_MESSAGE });
+      }
       const logLevel = yield* GlobalFlag.LogLevel;
       const config = yield* resolveCliAuthConfig(flags, logLevel);
       return yield* runUpdate({

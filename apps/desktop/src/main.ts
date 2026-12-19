@@ -5,7 +5,7 @@ import { forkIdentity } from "@t3tools/shared/forkIdentity";
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", handleStdioError);
 }
-// Fork hook: this unofficial build never installs official desktop releases.
+// Fork hook: unofficial builds never install official desktop releases. DesktopConfig reads it lazily.
 if (!forkIdentity.installsOfficialReleases) process.env.T3CODE_DISABLE_AUTO_UPDATE = "1";
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";

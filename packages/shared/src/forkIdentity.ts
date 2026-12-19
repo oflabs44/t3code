@@ -1,7 +1,7 @@
 /**
  * The identity of this unofficial fork. It lets the fork run on the same machine as the official
  * T3 Code without sharing data, services, commands, or updates. Rename the fork here.
- * Tests run with the official values (`testing/officialIdentity.ts`), so upstream tests still apply.
+ * Server, desktop, and script tests run with the official values (`testing/officialIdentity.ts`).
  */
 export interface ForkIdentity {
   /** Shown to people: window titles, service descriptions, the desktop app. */
@@ -16,12 +16,12 @@ export interface ForkIdentity {
   readonly homeDirName: string;
   /** The desktop app's Electron profile folder. */
   readonly electronProfile: string;
-  /** systemd unit, scheduled task, desktop executable, and other machine-wide names. */
+  /** systemd unit, scheduled task, executable, and per-app folder and socket names. */
   readonly serviceName: string;
   /** The command people type. */
   readonly cliCommand: string;
   readonly defaultPort: number;
-  /** Prerelease tag of local builds, for example `0.1.17-ola.20261219120000`. */
+  /** Prerelease tag in the version of local builds. */
   readonly versionTag: string;
   /** When false, nothing installs an official release: no self-update, no runtime download. */
   readonly installsOfficialReleases: boolean;

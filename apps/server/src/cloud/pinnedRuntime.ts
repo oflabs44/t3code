@@ -556,7 +556,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   return { fileName, expected, releaseAssets };
 });
 
-/** Fork hook: every release download and published-release check goes through here. */
+/** Fork hook: both callers of `publishedArchive` (every release download and check) use this. */
 const forkPublishedArchive = (
   input: PinnedRuntimeInstallInput,
   platformKey: CliArchivePlatformKey,
