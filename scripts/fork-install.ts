@@ -60,6 +60,8 @@ function buildVersion() {
     "--abbrev=0",
     "--match",
     "v[0-9]*.[0-9]*.[0-9]*",
+    "--exclude",
+    "*-*",
   ]);
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
   return `${tag.slice(1)}-${forkIdentity.versionTag}.${stamp}`;
@@ -74,6 +76,7 @@ function buildServerArchive(version: string, workDir: string) {
 
   step(`Building the web app and server ${version}`);
   run(vp, ["run", "--filter", "t3", "build"], env);
+  run("node", ["scripts/apply-web-brand-assets.ts", "production", "apps/server/dist/client"], env);
 
   step("Building the resource monitor");
   run("cargo", [
@@ -158,7 +161,8 @@ async function backupDatabase(home: string, version: string) {
   NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true, mode: 0o700 });
   const source = new NodeSqlite.DatabaseSync(database, { readOnly: true });
   try {
-    await NodeSqlite.backup(source, target);
+    // One step under one read transaction: a server write would restart a paged copy.
+    await NodeSqlite.backup(source, target, { rate: 2 ** 31 - 1 });
   } finally {
     source.close();
   }

@@ -15,6 +15,7 @@ vi.mock(import("../forkIdentity.ts"), async (importOriginal) => ({
     serviceName: "t3code",
     cliCommand: "t3",
     defaultPort: 3773,
+    iconDir: null,
     versionTag: "",
     installsOfficialReleases: true,
   } satisfies ForkIdentity,

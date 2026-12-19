@@ -1,4 +1,6 @@
-export const BRAND_ASSET_PATHS = {
+import { forkIdentity } from "../../packages/shared/src/forkIdentity.ts";
+
+const UPSTREAM_BRAND_ASSET_PATHS = {
   developmentIconComposerProject: "assets/dev/app-icon.icon",
   developmentIosIconPng: "assets/dev/blueprint-ios-1024.png",
   developmentUniversalIconPng: "assets/dev/blueprint-universal-1024.png",
@@ -36,6 +38,23 @@ export const BRAND_ASSET_PATHS = {
   developmentWebIcon192Png: "assets/dev/blueprint-web-icon-192x192.png",
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
+
+// Fork hook: the fork's recoloured icons replace the production Linux and web icons.
+const forkIconDir = forkIdentity.iconDir;
+export const BRAND_ASSET_PATHS = {
+  ...UPSTREAM_BRAND_ASSET_PATHS,
+  ...(forkIconDir === null
+    ? {}
+    : {
+        productionLinuxIconPng: `${forkIconDir}/universal-1024.png`,
+        productionWebFaviconIco: `${forkIconDir}/web-favicon.ico`,
+        productionWebFavicon16Png: `${forkIconDir}/web-favicon-16x16.png`,
+        productionWebFavicon32Png: `${forkIconDir}/web-favicon-32x32.png`,
+        productionWebAppleTouchIconPng: `${forkIconDir}/web-apple-touch-180.png`,
+        productionWebIcon192Png: `${forkIconDir}/web-icon-192x192.png`,
+        productionWebIcon512Png: `${forkIconDir}/web-icon-512x512.png`,
+      }),
+};
 
 export type WebAssetBrand = "development" | "nightly" | "production";
 
