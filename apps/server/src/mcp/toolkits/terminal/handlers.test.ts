@@ -262,7 +262,7 @@ it.layer(layer)("terminal tools", (it) => {
     }),
   );
 
-  it.effect("refuses to open or type for a thread whose commands need approval", () =>
+  it.effect("refuses to open, type, close, or read the user's terminals without full access", () =>
     Effect.gen(function* () {
       const spawned = ptys.length;
       expect(
@@ -271,30 +271,45 @@ it.layer(layer)("terminal tools", (it) => {
       expect(ptys.length).toBe(spawned);
 
       const manager = yield* TerminalManager.TerminalManager;
-      yield* manager.open({
-        threadId: supervisedThread,
-        terminalId: "term-1",
-        cwd: NodeOS.tmpdir(),
-      });
-      const pty = ptys.at(-1)!;
+      for (const terminalId of ["agent-left", "term-1"]) {
+        yield* manager.open({ threadId: supervisedThread, terminalId, cwd: NodeOS.tmpdir() });
+      }
+      const agentPty = ptys.at(-2)!;
       expect(
         refusal(
           yield* call(supervisedThread, "t3_terminal_write", {
-            terminalId: "term-1",
+            terminalId: "agent-left",
             text: "id",
             enter: true,
           }),
         ),
       ).toContain("full-access");
-      expect(pty.writes).toEqual([]);
+      expect(agentPty.writes).toEqual([]);
+      expect(
+        refusal(yield* call(supervisedThread, "t3_terminal_close", { terminalId: "agent-left" })),
+      ).toContain("full-access");
+      expect(
+        refusal(yield* call(supervisedThread, "t3_terminal_read", { terminalId: "term-1" })),
+      ).toContain("full-access");
       yield* manager.close({ threadId: supervisedThread });
     }),
   );
 
-  it.effect("closes only terminals an agent opened", () =>
+  it.effect("types into and closes only terminals an agent opened", () =>
     Effect.gen(function* () {
       const manager = yield* TerminalManager.TerminalManager;
       yield* manager.open({ threadId: ownerThread, terminalId: "term-1", cwd: NodeOS.tmpdir() });
+      const pty = ptys.at(-1)!;
+      expect(
+        refusal(
+          yield* call(ownerThread, "t3_terminal_write", {
+            terminalId: "term-1",
+            text: "id",
+            enter: true,
+          }),
+        ),
+      ).toContain("only terminals an agent opened");
+      expect(pty.writes).toEqual([]);
       expect(
         refusal(yield* call(ownerThread, "t3_terminal_close", { terminalId: "term-1" })),
       ).toContain("only terminals an agent opened");

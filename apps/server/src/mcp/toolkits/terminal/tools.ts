@@ -11,7 +11,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 export const AGENT_TERMINAL_PREFIX = "agent-";
 
 export const TERMINAL_READ_DEFAULT_CHARS = 8_000;
-export const TERMINAL_READ_MAX_CHARS = 64_000;
+const TERMINAL_READ_MAX_CHARS = 64_000;
 
 const TerminalId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)).annotate({
   description: "From t3_terminal_open or t3_terminal_list.",
@@ -74,7 +74,7 @@ const TerminalListTool = Tool.make("t3_terminal_list", {
 
 const TerminalWriteTool = Tool.make("t3_terminal_write", {
   description:
-    "Type into a terminal of this thread: text, then key, then Enter if enter is true. Full-access threads only.",
+    "Type into a terminal an agent opened in this thread: text, then key, then Enter if enter is true. Full-access threads only.",
   parameters: Schema.Struct({
     terminalId: TerminalId,
     text: Schema.optional(Command),
@@ -107,12 +107,12 @@ const TerminalWriteTool = Tool.make("t3_terminal_write", {
 
 const TerminalReadTool = Tool.make("t3_terminal_read", {
   description:
-    "Read a terminal's recent output as plain text. Pass the returned cursor as since to get only newer output.",
+    "Read a terminal's recent output as plain text. Pass the returned cursor as since to get only newer output. The user's terminals need full access.",
   parameters: Schema.Struct({
     terminalId: TerminalId,
     since: Schema.optional(
       Schema.String.check(Schema.isMaxLength(256)).annotate({
-        description: "cursor from an earlier read.",
+        description: "Cursor from an earlier read.",
       }),
     ),
     maxChars: Schema.optional(

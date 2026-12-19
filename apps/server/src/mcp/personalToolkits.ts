@@ -4,7 +4,7 @@ import { TerminalToolkit } from "./toolkits/terminal/tools.ts";
 
 /**
  * The personal fork's own MCP toolkits; add fork tools here, not to `layerTools`.
- * McpHttpServer passes its registration in, so this module does not import it back.
+ * McpHttpServer passes its registration in, to avoid a runtime import cycle.
  */
 export const layerPersonalToolkits = (register: typeof servedToolkitRegistration) =>
   register(TerminalToolkit, TerminalHandlers.layer);

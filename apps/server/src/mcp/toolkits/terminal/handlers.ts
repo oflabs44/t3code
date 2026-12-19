@@ -8,6 +8,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
@@ -33,8 +34,6 @@ const KEYS = {
 const failure = (code: OrchestratorMcpFailure["code"], message: string) =>
   new OrchestratorMcpFailure({ code, message });
 
-// Typing runs commands with no approval prompt, so only threads whose own commands run
-// unasked may type: the same rule other tools apply to work that runs as the user.
 const FULL_ACCESS_REQUIRED =
   "Terminal input runs commands without approval, so it needs a full-access thread that is not in plan mode.";
 
@@ -47,7 +46,28 @@ const requireFullAccess = Effect.flatMap(loadCaller(), (caller) =>
 );
 
 // Rechecked after the manager's lock wait: the user may lower the thread's mode meanwhile.
-const stillFullAccess = Effect.isSuccess(requireFullAccess);
+const stillFullAccess = requireFullAccess.pipe(
+  Effect.as(true),
+  Effect.catch((error) =>
+    error.code === "capability_denied"
+      ? Effect.succeed(false)
+      : Effect.logWarning("terminal tool access recheck failed", { error }).pipe(Effect.as(false)),
+  ),
+);
+
+// A user's terminal can hold a login or root shell the agent's own commands lack.
+const requireAgentTerminal = (terminalId: string, action: string) =>
+  terminalId.startsWith(AGENT_TERMINAL_PREFIX)
+    ? Effect.void
+    : Effect.fail(
+        failure(
+          "capability_denied",
+          `Agents ${action} only terminals an agent opened. Ask the user, or open your own with t3_terminal_open.`,
+        ),
+      );
+
+// Picking a free id and opening it is one step, so parallel opens of one name get two shells.
+const opening = Semaphore.makeUnsafe(1);
 
 const threadTerminals = (threadId: string) =>
   TerminalManager.TerminalManager.pipe(
@@ -81,8 +101,39 @@ const requireTerminal = Effect.fn("TerminalToolkit.requireTerminal")(function* (
   return terminal;
 });
 
-const terminalFailure = (error: { readonly message: string }) =>
-  failure("orchestration_error", error.message);
+const terminalFailure = (error: {
+  readonly _tag: string;
+  readonly message: string;
+  readonly cause?: unknown;
+}) => {
+  switch (error._tag) {
+    case "TerminalSessionLookupError":
+    case "TerminalNotRunningError":
+    case "TerminalProcessChangedError":
+      return failure(
+        "invalid_request",
+        `${error.message || "The terminal's shell changed."} Call t3_terminal_list, or open a new terminal.`,
+      );
+  }
+  const cause = error.cause instanceof Error ? ` ${error.cause.message}` : "";
+  return failure("orchestration_error", `${error.message || error._tag}${cause}`);
+};
+
+/** Why `writeAuthorized` typed nothing: the shell ended, or the thread lost full access. */
+const notTyped = Effect.fn("TerminalToolkit.notTyped")(function* (
+  threadId: string,
+  terminalId: string,
+) {
+  const terminal = (yield* threadTerminals(threadId)).find(
+    (candidate) => candidate.terminalId === terminalId,
+  );
+  return yield* terminal === undefined || terminal.status !== "running"
+    ? failure(
+        "invalid_request",
+        `Nothing was typed: terminal "${terminalId}" is ${terminal?.status ?? "closed"}. Open a new one with t3_terminal_open.`,
+      )
+    : failure("capability_denied", `Nothing was typed. ${FULL_ACCESS_REQUIRED}`);
+});
 
 const write = Effect.fn("TerminalToolkit.write")(function* (
   threadId: string,
@@ -108,7 +159,7 @@ const parseCursor = (cursor: string | undefined) => {
   return { sessionGeneration: match[1]!, afterSequence: Number.parseInt(match[2]!, 10) };
 };
 
-/** Terminal output as a person reads it: no escape sequences, each line as last redrawn. */
+/** Output without escape sequences; of a line rewritten with \r, only the last write is kept. */
 export const terminalPlainText = (raw: string) =>
   NodeUtil.stripVTControlCharacters(raw)
     .replace(/\r+\n/g, "\n")
@@ -130,15 +181,33 @@ const handlers = {
           "This thread has no folder to open a terminal in.",
         );
       }
-      const taken = new Set(
-        (yield* threadTerminals(threadId)).map((terminal) => terminal.terminalId),
-      );
       const base = `${AGENT_TERMINAL_PREFIX}${input.name ?? (yield* Random.nextIntBetween(100, 999))}`;
-      let terminalId = base;
-      for (let suffix = 2; taken.has(terminalId); suffix += 1) terminalId = `${base}-${suffix}`;
-      yield* manager.open({ threadId, terminalId, cwd }).pipe(Effect.mapError(terminalFailure));
+      const { terminalId, snapshot } = yield* opening.withPermits(1)(
+        Effect.gen(function* () {
+          const taken = new Set(
+            (yield* threadTerminals(threadId)).map((terminal) => terminal.terminalId),
+          );
+          let terminalId = base;
+          for (let suffix = 2; taken.has(terminalId); suffix += 1) {
+            terminalId = `${base}-${suffix}`;
+          }
+          const snapshot = yield* manager
+            .open({ threadId, terminalId, cwd })
+            .pipe(Effect.mapError(terminalFailure));
+          return { terminalId, snapshot };
+        }),
+      );
+      if (snapshot.status === "error") {
+        yield* manager.close({ threadId, terminalId, deleteHistory: true }).pipe(Effect.ignore);
+        return yield* failure(
+          "orchestration_error",
+          `The terminal's shell did not start. ${snapshot.error ?? ""}`.trim(),
+        );
+      }
       if (input.command !== undefined && input.command.length > 0) {
-        yield* write(threadId, terminalId, `${input.command}\r`);
+        if (!(yield* write(threadId, terminalId, `${input.command}\r`))) {
+          return yield* notTyped(threadId, terminalId);
+        }
       }
       return info(yield* requireTerminal(threadId, terminalId));
     }),
@@ -153,19 +222,16 @@ const handlers = {
     Effect.gen(function* () {
       yield* requireFullAccess;
       const threadId = yield* callerThreadId;
+      yield* requireAgentTerminal(input.terminalId, "type in");
       yield* requireTerminal(threadId, input.terminalId);
       const data = `${input.text ?? ""}${input.key === undefined ? "" : KEYS[input.key]}${input.enter === true ? "\r" : ""}`;
       if (data.length === 0) {
         return yield* failure("invalid_request", "Pass text, key, or enter: true.");
       }
-      const written = yield* write(threadId, input.terminalId, data);
-      if (!written) {
-        return yield* failure(
-          "capability_denied",
-          `Nothing was typed: terminal "${input.terminalId}" is not running, or this thread lost full access.`,
-        );
+      if (!(yield* write(threadId, input.terminalId, data))) {
+        return yield* notTyped(threadId, input.terminalId);
       }
-      return { written };
+      return { written: true };
     }),
   ),
   t3_terminal_read: McpToolAccess.readsAsCaller((input) =>
@@ -173,6 +239,7 @@ const handlers = {
       const threadId = yield* callerThreadId;
       const manager = yield* TerminalManager.TerminalManager;
       const summary = yield* requireTerminal(threadId, input.terminalId);
+      if (!input.terminalId.startsWith(AGENT_TERMINAL_PREFIX)) yield* requireFullAccess;
       const since = parseCursor(input.since);
       let snapshot = Option.none<TerminalSessionSnapshot>();
       const stop = yield* manager
@@ -192,7 +259,9 @@ const handlers = {
         snapshot.value;
       const plain = terminalPlainText(history);
       const maxChars = input.maxChars ?? TERMINAL_READ_DEFAULT_CHARS;
-      const kept = plain.length > maxChars ? plain.slice(plain.length - maxChars) : plain;
+      let start = Math.max(0, plain.length - maxChars);
+      if (/[\udc00-\udfff]/.test(plain.charAt(start))) start += 1;
+      const kept = plain.slice(start);
       return {
         text: kept,
         cursor: `${sessionGeneration ?? "none"}:${sequence ?? 0}`,
@@ -208,12 +277,7 @@ const handlers = {
     Effect.gen(function* () {
       yield* requireFullAccess;
       const threadId = yield* callerThreadId;
-      if (!input.terminalId.startsWith(AGENT_TERMINAL_PREFIX)) {
-        return yield* failure(
-          "capability_denied",
-          "Agents close only terminals an agent opened. Ask the user to close this one.",
-        );
-      }
+      yield* requireAgentTerminal(input.terminalId, "close");
       yield* requireTerminal(threadId, input.terminalId);
       const manager = yield* TerminalManager.TerminalManager;
       yield* manager
