@@ -75,11 +75,14 @@ Separate two steps with a space to press one key after another:
 ]
 ```
 
-- The first step of any two-step rule becomes a prefix. After you press it, a small hint waits about 1.5 seconds for the second key. `Esc`, the timeout, or a key with no rule ends the wait, and that key is not typed.
-- The prefix and the second key work while a terminal has focus too, so the shell never receives them.
+- The first step of any two-step rule becomes a prefix. After you press it, T3 Code waits about 1.5 seconds for the second key and shows a small hint. `Esc` or a key with no two-step rule ends the wait without typing that key; so does the timeout. If the second key completes a rule that does nothing here (its `when` is false), the hint says so.
+- The prefix works everywhere, including terminals and text fields, so neither the shell nor the field receives it. It must include `ctrl`, `cmd`/`meta`, `mod`, or `alt`; a rule with a plain-letter prefix such as `g n` is invalid.
 - A prefix no longer runs its own one-step rule. For example, `ctrl+b n` on Windows or Linux replaces the default `mod+b` sidebar toggle; bind it again as `ctrl+b b` to keep it.
-- The `when` condition applies to the second key. Only two steps are supported, and **Settings → Keybindings** records one step; edit the file for two-step rules.
-- Desktop menu shortcuts, browser preview tabs, and hardware keyboards on iPad and Android do not support two-step shortcuts.
+- The `when` condition applies to the second key. The prefix itself is always active, even if every rule that uses it has a `when` condition.
+- Only two steps are supported, and **Settings → Keybindings** records one step; edit the file for two-step rules.
+- Only rules of your primary environment start a prefix; two-step rules from other environments do nothing.
+- Update every desktop and web app that connects to this environment before you add two-step rules. Older apps run the second key alone as a shortcut.
+- Browser preview tabs, input method (IME) composition during the wait, and hardware keyboards on iPad and Android do not support two-step shortcuts.
 
 ### When conditions
 
@@ -115,7 +118,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 - `mod+w` (desktop) closes the focused terminal, the selected range of right-panel tabs, or the active tab if there is no range. On web, browsers intercept `mod+w`. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
 - `mod+shift+t`: Reopens the last closed panel tab (files, diffs, PRs, browsers, devices) in order. Browser tabs reopen as fresh sessions. Rebind on web if your browser intercepts it.
-- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS). A [two-step shortcut](#two-step-shortcuts) prefix takes its key from terminals too.
+- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS). A [two-step shortcut](#two-step-shortcuts) prefix takes its key from terminals and text fields too.
 
 ## Desktop quit shortcut
 
