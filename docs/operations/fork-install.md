@@ -52,7 +52,7 @@ The desktop app has its own profile and data, starts its own server on port 3780
 
 ## Icons
 
-Ola Code has its own icon: a white ring with a `>_` prompt on orange. It is easy to tell apart from T3 Code in the launcher, the taskbar, and the browser tab. The source is [`assets/ola-code/icon.svg`](../../assets/ola-code/icon.svg); `sh assets/ola-code/generate.sh` renders the app icon and favicons from it.
+Ola Code has its own icon: a white ring with a `>_` prompt on teal. It is easy to tell apart from T3 Code in the launcher, the taskbar, and the browser tab. The source is [`assets/ola-code/icon.svg`](../../assets/ola-code/icon.svg); `sh assets/ola-code/generate.sh` renders the app icon and favicons from it.
 
 ## Remove Ola Code
 
