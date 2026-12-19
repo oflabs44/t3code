@@ -556,9 +556,6 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   return { fileName, expected, releaseAssets };
 });
 
-const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
-
-/** Whether an install failed because the release source does not publish the version for this machine. */
 /** Fork hook: every release download and published-release check goes through here. */
 const forkPublishedArchive = (
   input: PinnedRuntimeInstallInput,
@@ -572,6 +569,9 @@ const forkPublishedArchive = (
         }),
       );
 
+const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
+
+/** Whether an install failed because the release source does not publish the version for this machine. */
 export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
   isPinnedRuntimeInstallError(error) &&
   (error.step.startsWith("finding ") ||
