@@ -66,14 +66,13 @@ const prefixesCache = new WeakMap<ResolvedKeybindingsConfig, readonly Keybinding
 export function chordPrefixes(
   keybindings: ResolvedKeybindingsConfig,
 ): readonly KeybindingShortcutStep[] {
-  let prefixes = prefixesCache.get(keybindings);
-  if (prefixes) return prefixes;
-  const found: KeybindingShortcutStep[] = [];
+  const cached = prefixesCache.get(keybindings);
+  if (cached) return cached;
+  const prefixes: KeybindingShortcutStep[] = [];
   for (const { shortcut } of keybindings) {
     const { prefix } = shortcut;
-    if (prefix && !found.some((step) => sameShortcutStep(step, prefix))) found.push(prefix);
+    if (prefix && !prefixes.some((step) => sameShortcutStep(step, prefix))) prefixes.push(prefix);
   }
-  prefixes = found;
   prefixesCache.set(keybindings, prefixes);
   return prefixes;
 }
@@ -102,17 +101,17 @@ export function shortcutFinalStep(shortcut: KeybindingShortcut): KeybindingShort
   return step;
 }
 
+function eventMatcher(event: KeyboardEvent) {
+  return createKeybindingShortcutMatcher(event, navigator.platform, getKeyboardLayoutMap());
+}
+
 function matchingChordPrefix(
   event: KeyboardEvent,
   keybindings: ResolvedKeybindingsConfig,
 ): KeybindingShortcutStep | null {
   const prefixes = chordPrefixes(keybindings);
   if (prefixes.length === 0) return null;
-  const matcher = createKeybindingShortcutMatcher(
-    event,
-    navigator.platform,
-    getKeyboardLayoutMap(),
-  );
+  const matcher = eventMatcher(event);
   return prefixes.find((prefix) => matcher.matches(prefix)) ?? null;
 }
 
@@ -121,11 +120,7 @@ function completesChord(
   keybindings: ResolvedKeybindingsConfig,
   prefix: KeybindingShortcutStep,
 ): boolean {
-  const matcher = createKeybindingShortcutMatcher(
-    event,
-    navigator.platform,
-    getKeyboardLayoutMap(),
-  );
+  const matcher = eventMatcher(event);
   return keybindings.some(
     ({ shortcut }) =>
       isPressedPrefix(shortcut.prefix, prefix, navigator.platform) &&
