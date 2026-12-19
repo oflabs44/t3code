@@ -1183,6 +1183,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "terminal": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Used a terminal ${{ count }} time`,
+                other: part`Used a terminal ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to use a terminal ${{ count }} time`,
+                other: part`Tried to use a terminal ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "tool-search": {
       const count = selected.length;
       label = done

@@ -23879,5 +23879,25 @@
   "db7510b9fd01d062": "Remplacements",
   "4b0d04596075e4c8": "Chaque dépôt utilise le compte par défaut. Ajoutez un remplacement pour utiliser un autre identifiant pour un propriétaire ou un dépôt.",
   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
-  "d474542c17ada902": "Ajouter un remplacement"
+  "d474542c17ada902": "Ajouter un remplacement",
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used a terminal ", ["count"], " time"],
+        "other": ["Used a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use a terminal ", ["count"], " time"],
+        "other": ["Tried to use a terminal ", ["count"], " times"]
+      }
+    ]
+  ]
 }
