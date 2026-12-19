@@ -35,6 +35,7 @@ import {
 import { resolveRootCliCommand } from "./invocation.ts";
 import { serverClient } from "./runningServer.ts";
 import { ThreadServerNotRunningError } from "./thread.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 export class BrowserSetupStepError extends Schema.TaggedError<BrowserSetupStepError>()(
   "BrowserSetupStepError",
@@ -74,7 +75,7 @@ const setupBaseDir = Effect.fn("browserSetup.baseDir")(function* (explicit: Opti
     .pipe(Effect.orElseSucceed(() => ""));
   const home = entry.trim().split(":")[5];
   const path = yield* Path.Path;
-  return home ? path.join(home, ".t3") : yield* resolveBaseDir(undefined);
+  return home ? path.join(home, forkIdentity.homeDirName) : yield* resolveBaseDir(undefined);
 });
 
 const aptOffers = Effect.fn("browserSetup.aptOffers")(function* (name: string) {

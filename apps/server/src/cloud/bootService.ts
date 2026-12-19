@@ -22,6 +22,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { runStagedServicePreflight } from "./servicePreflight.ts";
 import { acquireServiceSelectionLock } from "./serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 import {
   publishServiceLauncher,
   restoreMarkerPath,
@@ -64,11 +65,11 @@ export {
   serviceUnitProgramOf as bootServiceProgramOf,
 } from "./serviceProtocol.ts";
 
-const BOOT_SERVICE_NAME = "t3code";
+const BOOT_SERVICE_NAME = forkIdentity.serviceName;
 export const BOOT_SERVICE_UNIT_FILE = `${BOOT_SERVICE_NAME}.service`;
 // `.service` suffix keeps the label distinct from the desktop app's bundle id
-// (com.t3tools.t3code), so launchd and TCC records never collide.
-export const BOOT_SERVICE_LAUNCHD_LABEL = "com.t3tools.t3code.service";
+// (forkIdentity.appId), so launchd and TCC records never collide.
+export const BOOT_SERVICE_LAUNCHD_LABEL = `${forkIdentity.appId}.service`;
 export const BOOT_SERVICE_PLIST_FILE = `${BOOT_SERVICE_LAUNCHD_LABEL}.plist`;
 export const BOOT_SERVICE_LOG_FILE = "boot-service.log";
 /** `schtasks /Query /HRESULT` exits with this when the task is not registered. */
@@ -114,7 +115,7 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
   // The user manager has no reliable network-online target; server networking retries itself.
   return [
     "[Unit]",
-    "Description=T3 Code server",
+    `Description=${forkIdentity.name} server`,
     "StartLimitIntervalSec=300",
     "StartLimitBurst=5",
     "",
@@ -685,8 +686,8 @@ type BootServiceProblem = typeof BootServiceProblem.Type;
 export function formatBootServiceProblem(
   problem: BootServiceProblem,
   commands: { readonly install: string; readonly restart: string } = {
-    install: "t3 service install",
-    restart: "t3 service restart",
+    install: `${forkIdentity.cliCommand} service install`,
+    restart: `${forkIdentity.cliCommand} service restart`,
   },
 ): string {
   switch (problem) {

@@ -362,6 +362,9 @@ export default defineConfig({
       ),
       NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
       NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/i18n.ts", import.meta.url)),
+      NodeURL.fileURLToPath(
+        new URL("./packages/shared/src/testing/officialIdentity.ts", import.meta.url),
+      ),
     ],
     ...(isRepoRootTestRun
       ? {

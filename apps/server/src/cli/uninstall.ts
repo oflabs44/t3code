@@ -26,6 +26,7 @@ import * as CliService from "./service.ts";
 import { awaitDetachedSpawn } from "../process/windowsVerbatimSpawn.ts";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 import { findWindowsShim } from "./update.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 export class CliUninstallError extends Schema.TaggedError<CliUninstallError>()(
   "CliUninstallError",
@@ -144,7 +145,12 @@ const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launche
       .split(platform === "win32" ? ";" : ":")
       .filter((directory) => path.isAbsolute(directory)),
   ]
-    .map((directory) => path.join(directory, platform === "win32" ? "t3.cmd" : "t3"))
+    .map((directory) =>
+      path.join(
+        directory,
+        platform === "win32" ? `${forkIdentity.cliCommand}.cmd` : forkIdentity.cliCommand,
+      ),
+    )
     // A version's own entry on PATH goes with the runtime directory.
     .filter((candidate) => !launcherOwnsVersionsDir(path, versionsDir, candidate));
   const owned: Array<string> = [];

@@ -24,6 +24,7 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { hostShellWord } from "./cli/invocation.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "./os-jank.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 export interface HeadlessServeAccessInfo {
   readonly connectionString: string;
@@ -361,8 +362,8 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const pairCommand =
     baseDir === (yield* resolveBaseDir(undefined))
-      ? "t3 pair"
-      : `t3 pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
+      ? `${forkIdentity.cliCommand} pair`
+      : `${forkIdentity.cliCommand} pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
     "T3 Code server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,

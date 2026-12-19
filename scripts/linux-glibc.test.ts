@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import afterPack from "./linux-after-pack.ts";
-import { parseGlibcNeeds, scanGlibcNeeds } from "./linux-glibc.ts";
+import { parseGlibcNeeds, resolveGlibcBuildCeiling, scanGlibcNeeds } from "./linux-glibc.ts";
 
 it.each([
   ["GLIBC_2.10", "2.10"],
@@ -78,6 +78,11 @@ function elfFixture(machine: number, version: string): Buffer {
   elf.writeUInt32LE(1, sectionsOffset + 3 * 64 + 44);
   return elf;
 }
+
+it("keeps the release ceiling unless a build opts into the host's glibc", () => {
+  expect(resolveGlibcBuildCeiling({})).toBe("2.39");
+  expect(resolveGlibcBuildCeiling({ T3CODE_HOST_ONLY_BUILD: "true" })).toBe("2.39");
+});
 
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("packaged ELF scan", () => {
   it.each([62])(

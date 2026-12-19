@@ -659,7 +659,10 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   });
 
   const executablePath = path.join(contentDir, executableName);
-  if (input.platform === "linux") {
+  // A build for this machine only (`T3CODE_HOST_ONLY_BUILD=1`) uses the host's own libatomic.
+  const hostOnly =
+    (yield* Config.String("T3CODE_HOST_ONLY_BUILD").pipe(Config.withDefault(""))) === "1";
+  if (input.platform === "linux" && !hostOnly) {
     yield* bundleLinuxLibatomic({ repoRoot, contentDir, executablePath });
   }
   if (input.platform === "linux" && input.arch === "arm64") {

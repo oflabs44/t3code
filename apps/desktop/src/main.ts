@@ -1,9 +1,12 @@
 import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 for (const stream of [process.stdout, process.stderr]) {
   stream.on("error", handleStdioError);
 }
+// Fork hook: this unofficial build never installs official desktop releases.
+if (!forkIdentity.installsOfficialReleases) process.env.T3CODE_DISABLE_AUTO_UPDATE = "1";
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
