@@ -8,7 +8,6 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
-import * as Semaphore from "effect/Semaphore";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import { threadWorkspaceRoot } from "../../../project/threadWorkspaceRoot.ts";
@@ -66,8 +65,9 @@ const requireAgentTerminal = (terminalId: string, action: string) =>
         ),
       );
 
-// Picking a free id and opening it is one step, so parallel opens of one name get two shells.
-const opening = Semaphore.makeUnsafe(1);
+// Ids picked but not yet open, keyed `threadId\nterminalId`. Picking and reserving is one
+// synchronous step, so parallel opens of one name get separate shells without a lock.
+const reserved = new Set<string>();
 
 const threadTerminals = (threadId: string) =>
   TerminalManager.TerminalManager.pipe(
@@ -182,21 +182,22 @@ const handlers = {
         );
       }
       const base = `${AGENT_TERMINAL_PREFIX}${input.name ?? (yield* Random.nextIntBetween(100, 999))}`;
-      const { terminalId, snapshot } = yield* opening.withPermits(1)(
-        Effect.gen(function* () {
-          const taken = new Set(
-            (yield* threadTerminals(threadId)).map((terminal) => terminal.terminalId),
-          );
-          let terminalId = base;
-          for (let suffix = 2; taken.has(terminalId); suffix += 1) {
-            terminalId = `${base}-${suffix}`;
-          }
-          const snapshot = yield* manager
-            .open({ threadId, terminalId, cwd })
-            .pipe(Effect.mapError(terminalFailure));
-          return { terminalId, snapshot };
-        }),
+      const listed = new Set(
+        (yield* threadTerminals(threadId)).map((terminal) => terminal.terminalId),
       );
+      const terminalId = yield* Effect.sync(() => {
+        const taken = (id: string) => listed.has(id) || reserved.has(`${threadId}\n${id}`);
+        let id = base;
+        for (let suffix = 2; taken(id); suffix += 1) id = `${base}-${suffix}`;
+        reserved.add(`${threadId}\n${id}`);
+        return id;
+      });
+      const snapshot = yield* manager
+        .open({ threadId, terminalId, cwd })
+        .pipe(
+          Effect.mapError(terminalFailure),
+          Effect.ensuring(Effect.sync(() => reserved.delete(`${threadId}\n${terminalId}`))),
+        );
       if (snapshot.status === "error") {
         yield* manager.close({ threadId, terminalId, deleteHistory: true }).pipe(Effect.ignore);
         return yield* failure(

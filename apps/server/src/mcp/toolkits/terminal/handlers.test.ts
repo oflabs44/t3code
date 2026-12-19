@@ -240,6 +240,22 @@ it.layer(layer)("terminal tools", (it) => {
     }),
   );
 
+  it.effect("gives parallel opens of one name separate shells", () =>
+    Effect.gen(function* () {
+      const opened = yield* Effect.forEach(
+        [1, 2],
+        () => call(ownerThread, "t3_terminal_open", { name: "twin" }),
+        { concurrency: "unbounded" },
+      );
+      expect(
+        opened.map((response) => result<{ terminalId: string }>(response).terminalId).toSorted(),
+      ).toEqual(["agent-twin", "agent-twin-2"]);
+      yield* Effect.flatMap(TerminalManager.TerminalManager, (manager) =>
+        manager.close({ threadId: ownerThread }),
+      );
+    }),
+  );
+
   it.effect("reaches no other thread's terminal", () =>
     Effect.gen(function* () {
       result(yield* call(ownerThread, "t3_terminal_open", { name: "private" }));
