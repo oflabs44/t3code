@@ -5,7 +5,6 @@ import * as NodeSea from "node:sea";
 import * as NodeURL from "node:url";
 
 import { isEntrypoint } from "./entrypoint.ts";
-import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 // Loads the CLI outside the launcher's module graph. Packaged builds embed it as a raw asset.
 async function loadCliMain(): Promise<typeof import("./binMain.ts")> {
@@ -58,7 +57,7 @@ if (
     // Write /proc/self/comm instead of setting process.title so /proc/self/cmdline and
     // `ps -ww -o args=` keep the full command line for SSH tunnel checks and monitors.
     try {
-      NodeFS.writeFileSync("/proc/self/comm", forkIdentity.cliCommand);
+      NodeFS.writeFileSync("/proc/self/comm", "t3");
     } catch {}
   }
 
