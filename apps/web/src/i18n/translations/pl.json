@@ -25474,5 +25474,25 @@
   "db7510b9fd01d062": "Nadpisania",
   "4b0d04596075e4c8": "Każde repozytorium używa konta domyślnego. Dodaj nadpisanie, aby użyć innego loginu dla właściciela lub repozytorium.",
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
-  "d474542c17ada902": "Dodaj nadpisanie"
+  "d474542c17ada902": "Dodaj nadpisanie",
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used a terminal ", ["count"], " time"],
+        "other": ["Used a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use a terminal ", ["count"], " time"],
+        "other": ["Tried to use a terminal ", ["count"], " times"]
+      }
+    ]
+  ]
 }

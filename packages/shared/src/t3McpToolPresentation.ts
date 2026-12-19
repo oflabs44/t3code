@@ -1,3 +1,5 @@
+import { PERSONAL_T3_MCP_TOOL_DEFINITIONS } from "./personalMcpToolPresentation.ts";
+
 export type T3McpToolLogo = "t3-code";
 
 export interface T3McpToolPresentation {
@@ -97,7 +99,8 @@ export type T3McpToolSummaryAction =
   | "html-render"
   | "send-to-user"
   | "feedback"
-  | "tool-search";
+  | "tool-search"
+  | "terminal";
 
 export interface T3McpToolDefinition {
   readonly displayName: string;
@@ -488,6 +491,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
   t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
+  ...PERSONAL_T3_MCP_TOOL_DEFINITIONS,
 } satisfies Record<string, T3McpToolDefinition>;
 
 /** Every T3 MCP tool with row and summary copy; the server type-checks its toolkits against it. */

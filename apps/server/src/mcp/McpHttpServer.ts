@@ -61,6 +61,7 @@ import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
+import { layerPersonalToolkits } from "./personalToolkits.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as ToolFailures from "./ToolFailures.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
@@ -1591,7 +1592,7 @@ type RequirePresentation<Tools> = [Exclude<keyof Tools & string, T3McpToolId>] e
   : { readonly missingT3McpToolPresentation: Exclude<keyof Tools & string, T3McpToolId> };
 
 /** Registers one of T3's own toolkits. */
-const servedToolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
+export const servedToolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX> & RequirePresentation<Tools>,
 ) => toolkitRegistration(toolkit, handlers);
@@ -1756,6 +1757,7 @@ export const layerTools = Layer.mergeAll(
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
+  layerPersonalToolkits(servedToolkitRegistration),
 );
 
 const enabledWhenFallbackClient = {

@@ -13775,5 +13775,25 @@
   "1200e62a6d540c14": [["hop"], " · 未確認"],
   "35191466396e93e0": ["今すぐ +", ["percent"], "%"],
   "eb1790e015a8b351": ["+", ["percent"], "% まもなくリセット"],
-  "8e371011c030c973": [["duration"], "後に +", ["percent"], "%"]
+  "8e371011c030c973": [["duration"], "後に +", ["percent"], "%"],
+  "642bb92b51fac680": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Used a terminal ", ["count"], " time"],
+        "other": ["Used a terminal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "22992ff41a122a8e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to use a terminal ", ["count"], " time"],
+        "other": ["Tried to use a terminal ", ["count"], " times"]
+      }
+    ]
+  ]
 }
