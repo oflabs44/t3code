@@ -39,7 +39,7 @@ const UPSTREAM_BRAND_ASSET_PATHS = {
   developmentWebIcon512Png: "assets/dev/blueprint-web-icon-512x512.png",
 } as const;
 
-// Fork hook: the fork's recoloured icons replace the production Linux and web icons.
+// Fork hook: the fork's own icons replace the production Linux and web icons.
 const forkIconDir = forkIdentity.iconDir;
 export const BRAND_ASSET_PATHS = {
   ...UPSTREAM_BRAND_ASSET_PATHS,

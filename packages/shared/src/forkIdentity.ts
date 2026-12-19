@@ -21,7 +21,7 @@ export interface ForkIdentity {
   /** The command people type. */
   readonly cliCommand: string;
   readonly defaultPort: number;
-  /** Folder of the fork's recoloured icons (`generate.sh` there makes them); null keeps T3 Code's. */
+  /** Folder of the fork's own icons (`generate.sh` there renders them); null keeps T3 Code's. */
   readonly iconDir: string | null;
   /** Prerelease tag in the version of local builds. */
   readonly versionTag: string;
