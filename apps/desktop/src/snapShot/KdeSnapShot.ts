@@ -12,6 +12,7 @@ import { escapeDesktopEntryExecArgument } from "../app/DesktopLinuxUrlHandler.ts
 import type { LinuxWindowSnapshot } from "./LinuxSnapShot.ts";
 import { CaptureSetupRequiredError, readPortalPng } from "./linuxCaptureSession.ts";
 import { startNativeCaptureFeedback } from "./NativeCaptureFeedback.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 export { isKdeCaptureSession } from "./linuxCaptureSession.ts";
 
 export const KDE_CAPTURE_EXECUTABLE = "t3-kde-snap-shot";
@@ -24,7 +25,12 @@ export type KdeCapturePaths = { readonly bundle: string; readonly dataHome: stri
 
 function kdeCapturePaths(paths: KdeCapturePaths) {
   return {
-    executable: NodePath.join(paths.dataHome, "t3code", "kde-capture", KDE_CAPTURE_EXECUTABLE),
+    executable: NodePath.join(
+      paths.dataHome,
+      forkIdentity.serviceName,
+      "kde-capture",
+      KDE_CAPTURE_EXECUTABLE,
+    ),
     desktop: NodePath.join(paths.dataHome, "applications", DESKTOP_FILE),
   };
 }

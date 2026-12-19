@@ -21,6 +21,7 @@ import {
   replacedVersionedAppImagePath,
 } from "./DesktopLinuxUrlHandler.ts";
 import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 export interface DesktopPreReadyCommandLineReader {
   readonly hasSwitch: (switchName: string) => boolean;
@@ -174,7 +175,9 @@ export const make = Effect.gen(function* () {
               appVersion: Electron.app.getVersion(),
             }).displayName,
             execTarget,
-            scheme: ElectronProtocol.getDesktopScheme(linux.isDevelopment),
+            scheme: linux.isDevelopment
+              ? ElectronProtocol.getDesktopScheme(true)
+              : forkIdentity.urlScheme,
             ...(iconPath === undefined ? {} : { iconPath }),
           }),
           "utf8",

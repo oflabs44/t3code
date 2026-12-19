@@ -11,6 +11,7 @@ import * as ElectronProtocol from "../electron/ElectronProtocol.ts";
 import * as DesktopAssets from "./DesktopAssets.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 // AppImage integrators choose the .desktop filename, so setDesktopName cannot identify it for protocol registration.
 const { logInfo, logWarning } = makeComponentLogger("desktop-linux-url-handler");
@@ -199,7 +200,11 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const assets = yield* DesktopAssets.DesktopAssets;
 
-  const scheme = ElectronProtocol.getDesktopScheme(environment.isDevelopment);
+  // Fork hook: the OS sends the fork its own scheme and the official app keeps `t3code` links.
+  // Pages still load from the internal `t3code://app`, which servers allow as an origin.
+  const scheme = environment.isDevelopment
+    ? ElectronProtocol.getDesktopScheme(true)
+    : forkIdentity.urlScheme;
   const desktopEntryPath = environment.path.join(
     environment.linuxApplicationsDir,
     environment.linuxDesktopEntryName,

@@ -30,6 +30,7 @@ import * as HttpObservability from "@t3tools/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
 import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+import { FORK_UPDATES_DISABLED_MESSAGE, forkIdentity } from "@t3tools/shared/forkIdentity";
 import {
   compareExactServiceVersions,
   isExactServiceVersion,
@@ -445,7 +446,7 @@ const downloadArchive = Effect.fn("cloud.pinned_runtime.download_archive")(funct
     });
   }
   input.onProgress?.({ stage: "download", received: 0, total: undefined });
-  const { fileName, expected, releaseAssets } = yield* publishedArchive(input, platformKey);
+  const { fileName, expected, releaseAssets } = yield* forkPublishedArchive(input, platformKey);
   const archive = yield* fetchNamedReleaseAsset(
     input,
     fileName,
@@ -555,6 +556,19 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
   return { fileName, expected, releaseAssets };
 });
 
+/** Fork hook: both callers of `publishedArchive` (every release download and check) use this. */
+const forkPublishedArchive = (
+  input: PinnedRuntimeInstallInput,
+  platformKey: CliArchivePlatformKey,
+) =>
+  forkIdentity.installsOfficialReleases
+    ? publishedArchive(input, platformKey)
+    : Effect.fail(
+        new PinnedRuntimeInstallError({
+          step: `getting t3@${input.version}: ${FORK_UPDATES_DISABLED_MESSAGE}`,
+        }),
+      );
+
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 
 /** Whether an install failed because the release source does not publish the version for this machine. */
@@ -589,7 +603,7 @@ const installPinnedRuntime = Effect.fn("cloud.pinned_runtime.ensure_installed")(
           step: `selecting a t3 release archive for ${input.platform}-${input.arch}`,
         });
       }
-      yield* publishedArchive(input, platformKey);
+      yield* forkPublishedArchive(input, platformKey);
     }
     input.onProgress?.({ stage: "cached" });
     yield* input.validate(paths);
@@ -895,12 +909,12 @@ export const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_lau
       // PATH first, resolved like the shell does: it decides which t3 the user runs. An empty
       // entry of a nonempty PATH is the working directory; an empty PATH searches nothing.
       ...(searchPath.length === 0 ? [] : searchPath.split(":")).map((directory) =>
-        path.resolve(cwd, directory || ".", "t3"),
+        path.resolve(cwd, directory || ".", forkIdentity.cliCommand),
       ),
       path.join(
         environment["T3CODE_INSTALL_BIN_DIR"] ||
           path.join(yield* HostProcess.HomeDirectory, ".local", "bin"),
-        "t3",
+        forkIdentity.cliCommand,
       ),
       ...recorded.split(/\r?\n/),
     ].filter((candidate) => path.isAbsolute(candidate));
@@ -954,7 +968,8 @@ const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targ
   const platform = yield* HostProcess.Platform;
   const environment = yield* HostProcess.Environment;
   const home = yield* HostProcess.HomeDirectory;
-  const launcherName = platform === "win32" ? "t3.cmd" : "t3";
+  const launcherName =
+    platform === "win32" ? `${forkIdentity.cliCommand}.cmd` : forkIdentity.cliCommand;
   const launchersFile = path.join(baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE);
   const recorded = (yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => "")))
     .split(/\r?\n/)

@@ -1,4 +1,5 @@
 import { createClerkBridge } from "@clerk/electron";
+import * as Electron from "electron";
 import * as NodeURL from "node:url";
 import { storage } from "@clerk/electron/storage";
 import * as Context from "effect/Context";
@@ -10,6 +11,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { msg } from "gt-i18n";
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
@@ -108,15 +110,28 @@ const decodeLaunchInstanceMetadata = Schema.decodeUnknownOption(
 );
 
 function createDesktopClerkBridge(tokenDirectory: string, isDevelopment: boolean) {
-  return createClerkBridge({
-    storage: storage({ path: tokenDirectory }),
-    manageSingleInstanceLock: false,
-    passkeys: true,
-    renderer: {
-      scheme: ElectronProtocol.getDesktopScheme(isDevelopment),
-      host: ElectronProtocol.DESKTOP_HOST,
-    },
-  });
+  const create = () =>
+    createClerkBridge({
+      storage: storage({ path: tokenDirectory }),
+      manageSingleInstanceLock: false,
+      passkeys: true,
+      renderer: {
+        scheme: ElectronProtocol.getDesktopScheme(isDevelopment),
+        host: ElectronProtocol.DESKTOP_HOST,
+      },
+    });
+  // Fork hook: Clerk makes the app the OS default for its page scheme (`t3code`). A fork with
+  // its own scheme leaves `t3code` links to the official app.
+  if (isDevelopment || forkIdentity.urlScheme === ElectronProtocol.getDesktopScheme(false)) {
+    return create();
+  }
+  const claimScheme = Electron.app.setAsDefaultProtocolClient;
+  Electron.app.setAsDefaultProtocolClient = () => false;
+  try {
+    return create();
+  } finally {
+    Electron.app.setAsDefaultProtocolClient = claimScheme;
+  }
 }
 
 // Matches devSupervisedLaunchFlag in apps/desktop/scripts/dev-electron.mjs.
