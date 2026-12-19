@@ -1,3 +1,4 @@
+import { activeChordPrefix } from "~/keybindingChords";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { eventDocument, isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { splitTransferredFiles } from "./workspaceFileDrop";
@@ -122,6 +123,8 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
 
 export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
+  // The second key of a two-step shortcut runs its command; it is never typed.
+  if (activeChordPrefix() !== null) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (!/^.$/u.test(event.key)) return false;
   if (!shouldRedirectInputToComposer(event)) return false;

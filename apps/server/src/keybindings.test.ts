@@ -78,6 +78,26 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         modKey: true,
       });
       assert.strictEqual(SharedKeybindings.parseKeybindingShortcut("mod+space")?.key, " ");
+      assert.deepEqual(SharedKeybindings.parseKeybindingShortcut("ctrl + b  shift+n"), {
+        key: "n",
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: true,
+        altKey: false,
+        modKey: false,
+        prefix: {
+          key: "b",
+          metaKey: false,
+          ctrlKey: true,
+          shiftKey: false,
+          altKey: false,
+          modKey: false,
+        },
+      });
+      // A prefix without Ctrl, Cmd or Alt would swallow typing everywhere.
+      for (const invalid of ["ctrl+b n m", "ctrl+b shift", "shift n", "g n", "shift+g n"]) {
+        assert.isNull(SharedKeybindings.parseKeybindingShortcut(invalid), invalid);
+      }
     }),
   );
 
@@ -395,6 +415,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
       yield* writeKeybindingsConfig(keybindingsConfigPath, [
         { key: "mod+r", command: "script.run-tests.run" },
+        { key: "ctrl+b mod+r", command: "script.run-tests.run" },
         { key: "mod+shift+r", command: "script.run-tests.run" },
       ]);
       const keybindings = yield* Keybindings.Keybindings;
@@ -405,7 +426,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
 
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
       const persistedView = persisted.map(({ key, command }) => ({ key, command }));
-      assert.deepEqual(persistedView, [{ key: "mod+shift+r", command: "script.run-tests.run" }]);
+      assert.deepEqual(persistedView, [
+        { key: "ctrl+b mod+r", command: "script.run-tests.run" },
+        { key: "mod+shift+r", command: "script.run-tests.run" },
+      ]);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 

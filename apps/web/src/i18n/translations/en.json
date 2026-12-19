@@ -7272,6 +7272,8 @@
     },
     " is not found after installing, add the folder the installer names to your PATH."
   ],
+  "51fde570861d20f4": [["shortcut"], " … press the next key"],
+  "27a80b503d90e283": [["shortcut"], " does nothing here"],
   "ba27e7c4e7a7e907": "Unable to open keybindings file",
   "36c667ef3056f8c7": "Unknown error opening file.",
   "72a2da9567734e5e": [

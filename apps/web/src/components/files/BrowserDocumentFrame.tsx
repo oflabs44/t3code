@@ -396,6 +396,7 @@ export function HtmlRenderDocument(props: {
   for (const { command, shortcut } of keybindings) {
     if (
       HTML_RENDER_SHORTCUT_COMMANDS.has(command) &&
+      !shortcut.prefix &&
       (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
     ) {
       shortcutsByKey.set(shortcutConflictKey(shortcut), resolve(shortcut));

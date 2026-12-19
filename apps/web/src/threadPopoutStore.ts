@@ -4,6 +4,7 @@ import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { create } from "zustand";
 
 import { isElectron } from "./env";
+import { installKeybindingChordListener } from "./shortcuts/dispatcher";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 import { trackPenPresses } from "./lib/pressPointer";
 
@@ -288,6 +289,7 @@ export async function openThreadPopout(
     if (cancelled) return true;
     const child = window.open("about:blank", name, "popup");
     if (child === null) return false;
+    installKeybindingChordListener(child);
     makeNodesWithThisDocument(child.document);
     trackPenPresses(child.document);
     const stopMirroringDocument = mirrorDocumentStyles(child.document);

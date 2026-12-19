@@ -108,7 +108,8 @@ function shortcutToKeybindingParts(shortcut: KeybindingShortcut): ReadonlyArray<
 }
 
 export function shortcutToKeybindingInput(shortcut: KeybindingShortcut): string {
-  return shortcutToKeybindingParts(shortcut).join("+");
+  const step = shortcutToKeybindingParts(shortcut).join("+");
+  return shortcut.prefix ? `${shortcutToKeybindingInput(shortcut.prefix)} ${step}` : step;
 }
 
 export function whenAstToExpression(node: KeybindingWhenNode | undefined): string {

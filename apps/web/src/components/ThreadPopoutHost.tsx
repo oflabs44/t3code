@@ -35,6 +35,7 @@ import {
 } from "../threadPopoutStore";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { ConfirmDialogHost } from "./ConfirmDialogHost";
+import { KeybindingChordHint } from "./KeybindingChordHint";
 import { QuitHoldOverlay } from "./QuitHoldOverlay";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
@@ -161,6 +162,7 @@ function ThreadPopoutWindow({ popout }: { readonly popout: ThreadPopout }) {
         <OwnerWindowContext value={popout.window}>
           <PortalContainerContext value={popout.popups}>
             <ConfirmDialogHost />
+            <KeybindingChordHint />
             <SharedTooltipProvider>
               <ComposerHandleContext value={composerRef}>
                 <ChatView

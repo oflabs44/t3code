@@ -22,4 +22,14 @@ describe("keybindingValueForCommand", () => {
       ),
     ).toBeNull();
   });
+
+  it("keeps the prefix of a two-step shortcut, so saving the script keeps it", () => {
+    const command = "script.test.run" as const;
+    expect(
+      keybindingValueForCommand(
+        compileResolvedKeybindingsConfig([{ key: "ctrl+b mod+r", command }]),
+        command,
+      ),
+    ).toBe("ctrl+b mod+r");
+  });
 });

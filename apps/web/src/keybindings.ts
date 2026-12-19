@@ -25,6 +25,12 @@ import {
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
 } from "@t3tools/shared/keybindings";
 import { isElectron } from "./env";
+import {
+  activeChordPrefix,
+  chordPrefixes,
+  isPressedPrefix,
+  shortcutFinalStep,
+} from "./keybindingChords";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
 import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
@@ -130,6 +136,7 @@ export function shortcutConflictKey(
   const metaKey = shortcut.metaKey || (shortcut.modKey && useMetaForMod);
   const ctrlKey = shortcut.ctrlKey || (shortcut.modKey && !useMetaForMod);
   return [
+    shortcut.prefix ? `${shortcutConflictKey(shortcut.prefix, platform)} ` : "",
     shortcut.key,
     metaKey ? "meta" : "",
     ctrlKey ? "ctrl" : "",
@@ -170,7 +177,10 @@ export function effectiveShortcutsForCommand(
 
   const platform = resolvePlatform(options);
   const context = resolveContext(options);
-  const claimedShortcuts = new Set<string>();
+  // The first step of a two-step rule only starts the wait, so a one-step rule on it never fires.
+  const claimedShortcuts = new Set(
+    chordPrefixes(keybindings).map((prefix) => shortcutConflictKey(prefix, platform)),
+  );
   const effective: KeybindingShortcut[] = [];
 
   for (let index = keybindings.length - 1; index >= firstCommandIndex; index -= 1) {
@@ -259,12 +269,19 @@ function matchShortcutCommand(
   allowDottedIFallback: boolean,
   filterCommands: boolean,
 ): KeybindingCommand | null {
-  const { keys, matches: matchesEvent } = createKeybindingShortcutMatcher(
+  const platform = resolvePlatform(options);
+  const { keys, matches } = createKeybindingShortcutMatcher(
     event,
-    resolvePlatform(options),
+    platform,
     options?.keyboardLayoutMap ?? getKeyboardLayoutMap(),
     allowDottedIFallback,
   );
+  const chordPrefix = activeChordPrefix();
+  const matchesEvent = (shortcut: KeybindingShortcut) =>
+    chordPrefix === null
+      ? matches(shortcut)
+      : isPressedPrefix(shortcut.prefix, chordPrefix, platform) &&
+        matches(shortcutFinalStep(shortcut));
   const indexesByKey = bindingIndexesByKey(keybindings);
   const candidates: number[] = [];
   for (const key of keys) {
@@ -272,6 +289,7 @@ function matchShortcutCommand(
     if (indexes) candidates.push(...indexes);
   }
   if (candidates.length === 0) return null;
+  if (chordPrefix === null && chordPrefixes(keybindings).some(matches)) return null;
   // A typed symbol ranks first, then the bracket a Shift-typed brace stands for; the US position
   // is only a fallback (a JIS "[" key sits at BracketRight and must not resolve to "]").
   const typedKey = normalizeEventKey(event.key);
@@ -375,7 +393,7 @@ export function formatShortcutKeyParts(
   const showAlt = shortcut.altKey;
   const showShift = shortcut.shiftKey;
   const showMeta = shortcut.metaKey || (shortcut.modKey && useMetaForMod);
-  const parts: string[] = [];
+  const parts = shortcut.prefix ? [formatShortcutLabel(shortcut.prefix, platform)] : [];
   if (showCtrl) parts.push(useMetaForMod ? "\u2303" : "Ctrl");
   if (showAlt) parts.push(useMetaForMod ? "\u2325" : "Alt");
   if (showShift) parts.push(useMetaForMod ? "\u21e7" : "Shift");
@@ -388,6 +406,10 @@ export function formatShortcutLabel(
   shortcut: KeybindingShortcut,
   platform = navigator.platform,
 ): string {
+  if (shortcut.prefix) {
+    const finalStep = formatShortcutLabel(shortcutFinalStep(shortcut), platform);
+    return `${formatShortcutLabel(shortcut.prefix, platform)} ${finalStep}`;
+  }
   const parts = formatShortcutKeyParts(shortcut, platform);
   return isMacPlatform(platform) ? parts.join("") : parts.join("+");
 }
@@ -569,9 +591,11 @@ export function isSidebarToggleShortcut(
   options?: ShortcutResolveOptions,
 ): boolean {
   if (!matchesCommandShortcut(event, keybindings, "sidebar.toggle", options)) return false;
-  // A focused terminal owns Ctrl chords, such as tmux's Ctrl+B prefix; Cmd never reaches it.
+  // A focused terminal owns Ctrl combinations, such as tmux's Ctrl+B prefix, except the second
+  // key of an app two-step shortcut; Cmd never reaches it.
   return !(
     event.ctrlKey &&
+    activeChordPrefix() === null &&
     (options?.readContext?.().terminalFocus ?? options?.context?.terminalFocus)
   );
 }

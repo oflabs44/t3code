@@ -1,5 +1,6 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
 
+import { activeChordPrefix, handleChordKeyDown } from "../keybindingChords";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";
 import { eventDocument } from "../lib/ownerWindow";
@@ -92,7 +93,9 @@ function scopeCommandHandler(scope: CommandScope, event: KeyboardEvent) {
 function runScope(scope: CommandScope, event: KeyboardEvent): boolean {
   const { options } = scope;
   if (options.when && !options.when(event)) return false;
-  if (options.onKeyDown && options.onKeyDown(event) !== false) return true;
+  // Non-command keys (Escape, "/") never belong to the second key of a two-step shortcut.
+  const isChordKey = activeChordPrefix() !== null;
+  if (!isChordKey && options.onKeyDown && options.onKeyDown(event) !== false) return true;
   const handler = scopeCommandHandler(scope, event);
   if (handler === undefined) return false;
   if (blockConfirmationShortcut(event)) return true;
@@ -119,7 +122,11 @@ function runScopes(scopes: readonly CommandScope[], event: KeyboardEvent, view: 
   for (let index = scopes.length - 1; index >= 0; index -= 1) {
     if (event.defaultPrevented) return true;
     const scope = scopes[index];
-    if (scope && hears(scope, view) && runScope(scope, event)) return true;
+    if (scope && hears(scope, view) && runScope(scope, event)) {
+      // Tells the two-step shortcut handler that a command ran.
+      if (activeChordPrefix() !== null) event.preventDefault();
+      return true;
+    }
   }
   return false;
 }
@@ -142,8 +149,27 @@ function ensureKeydownListener(view: Window | undefined) {
   const target = view ?? window;
   if (keydownWindows.has(target)) return;
   keydownWindows.add(target);
+  installKeybindingChordListener(target);
   target.addEventListener("keydown", (event) => dispatchCaptureKeyDown(event, target), true);
   target.addEventListener("keydown", (event) => dispatchKeyDown(event, target));
+}
+
+const chordWindows = new WeakSet<Window>();
+/**
+ * Two-step shortcuts must see keys before every other capture listener of the window, so this
+ * runs before the app renders (startAppServices) and where a pop-out window is created.
+ */
+export function installKeybindingChordListener(view: Window): void {
+  if (chordWindows.has(view)) return;
+  chordWindows.add(view);
+  view.addEventListener(
+    "keydown",
+    (event) => {
+      if (isInsideKeybindingCapture(event.target)) return;
+      handleChordKeyDown(event, view, appAtomRegistry.get(primaryServerKeybindingsAtom));
+    },
+    true,
+  );
 }
 
 function pushScope(list: CommandScope[], scope: CommandScope): () => void {

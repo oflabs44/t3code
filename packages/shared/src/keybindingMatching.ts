@@ -183,6 +183,7 @@ export function matchesKeybindingShortcutModifiers(
   const expectedMeta = shortcut.metaKey || (shortcut.modKey && useMetaForMod);
   const expectedCtrl = shortcut.ctrlKey || (shortcut.modKey && !useMetaForMod);
   return (
+    shortcut.prefix === undefined &&
     event.metaKey === expectedMeta &&
     event.ctrlKey === expectedCtrl &&
     event.shiftKey === shortcut.shiftKey &&
@@ -193,6 +194,7 @@ export function matchesKeybindingShortcutModifiers(
 export interface KeybindingShortcutMatcher {
   /** Every shortcut key this event can match; a shortcut with another key never matches. */
   readonly keys: ReadonlySet<string>;
+  /** A two-step shortcut never matches one event; its steps are matched one at a time. */
   readonly matches: (shortcut: KeybindingShortcut) => boolean;
 }
 
@@ -220,6 +222,7 @@ export function createKeybindingShortcutMatcher(
   return {
     keys,
     matches: (shortcut) =>
+      shortcut.prefix === undefined &&
       keys.has(shortcut.key) &&
       event.metaKey === (shortcut.metaKey || (shortcut.modKey && isMac)) &&
       event.ctrlKey === (shortcut.ctrlKey || (shortcut.modKey && !isMac)) &&

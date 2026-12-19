@@ -23,6 +23,8 @@ import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../test/render";
 import ThreadTerminalDrawer from "./ThreadTerminalDrawer";
+import { handleChordKeyDown } from "../keybindingChords";
+import { resolveShortcutCommand } from "../keybindings";
 
 const fixture = vi.hoisted(() => ({
   statusByThreadId: new Map<string, "starting" | "running" | "exited">(),
@@ -423,6 +425,48 @@ it("accepts focus reports when a terminal finishes loading while focused", async
   await vi.waitFor(() =>
     expect(fixture.writes).toContainEqual(expect.objectContaining({ data: "\u001b[I" })),
   );
+});
+
+it("keeps both keys of a two-step shortcut from the shell and runs its command", async () => {
+  const { other: threadRef } = setup();
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  const keybindings = compileResolvedKeybindingsConfig([{ key: "ctrl+b n", command: "chat.new" }]);
+  await using _screen = await render(
+    <Drawer threadRef={threadRef} onCloseTerminal={() => {}} keybindings={keybindings} />,
+  );
+  await act(async () => {
+    fixture.pendingSurfaces.shift()?.();
+  });
+  // Like the real surface: its input hears keys, and keys beforeKey lets through go to the shell.
+  const options = fixture.surfaceOptions.at(-1)!;
+  const input = document.createElement("textarea");
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Control" && options.beforeKey(event)) options.onData(event.key);
+  });
+  fixture.surfaceMounts.at(-1)!.append(input);
+  const commands: string[] = [];
+  const capture = (event: KeyboardEvent) => handleChordKeyDown(event, window, keybindings);
+  const bubble = (event: KeyboardEvent) => {
+    const command = resolveShortcutCommand(event, keybindings, {
+      context: { terminalFocus: true },
+    });
+    if (command) commands.push(command);
+  };
+  window.addEventListener("keydown", capture, true);
+  window.addEventListener("keydown", bubble);
+  using _listeners = {
+    [Symbol.dispose]: () => {
+      window.removeEventListener("keydown", capture, true);
+      window.removeEventListener("keydown", bubble);
+    },
+  };
+
+  input.focus();
+  await userEvent.keyboard("{Control>}b{/Control}n");
+  await userEvent.keyboard("x");
+
+  expect(commands).toEqual(["chat.new"]);
+  await vi.waitFor(() => expect(fixture.writes.map(({ data }) => data)).toEqual(["x"]));
 });
 
 it("closes an exited terminal on its own thread after navigating to one reusing its ID", async () => {
