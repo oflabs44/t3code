@@ -48,7 +48,11 @@ node scripts/fork-install.ts desktop
 
 This builds `release/Ola-Code-<version>-x86_64.AppImage`. The build uses this machine's glibc, so the AppImage runs only on this machine or one with the same or a newer glibc. Do not distribute it. Release builds keep their glibc limit.
 
-The desktop app has its own profile and data, starts its own server on port 3780 (or the next free port), and adds the `ola-code` command. It does not handle `t3code` links. It keeps T3 Code's icons, so it is for personal use only.
+The desktop app has its own profile and data, starts its own server on port 3780 (or the next free port), and adds the `ola-code` command. It registers only `ola-code` links, so `t3code` links (pairing links, T3 Connect sign-in) still open the official app. Ola Code does not act on links of its own yet.
+
+## Icons
+
+Ola Code uses an orange version of the T3 Code icon, so it is easy to tell apart in the launcher, the taskbar, and the browser tab. The icons are in [`assets/ola-code`](../../assets/ola-code), and `sh assets/ola-code/generate.sh` makes them again from the official ones. They are for personal use: the [trademark policy](../../TRADEMARK.md) asks public forks and builds that are passed on to use their own icons.
 
 ## Remove Ola Code
 
