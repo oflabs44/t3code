@@ -2,6 +2,7 @@ import {
   KeybindingRule,
   KeybindingsConfigError,
   KeybindingShortcut,
+  KeybindingShortcutStep,
   KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
   ResolvedKeybindingRule,
@@ -177,6 +178,13 @@ function replaceTargetFromUpsertInput(input: ServerUpsertKeybindingInput): Keybi
 }
 
 function encodeShortcut(shortcut: KeybindingShortcut): string | null {
+  const step = encodeShortcutStep(shortcut);
+  if (!shortcut.prefix || !step) return step;
+  const prefix = encodeShortcutStep(shortcut.prefix);
+  return prefix && `${prefix} ${step}`;
+}
+
+function encodeShortcutStep(shortcut: KeybindingShortcutStep): string | null {
   const modifiers: string[] = [];
   if (shortcut.modKey) modifiers.push("mod");
   if (shortcut.metaKey) modifiers.push("meta");

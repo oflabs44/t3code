@@ -1,5 +1,6 @@
 import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
 
+import { handleChordKeyDown } from "../keybindingChords";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../keybindings";
 import { isEditableFocused } from "../lib/editableFocus";
 import { eventDocument } from "../lib/ownerWindow";
@@ -142,6 +143,14 @@ function ensureKeydownListener(view: Window | undefined) {
   const target = view ?? window;
   if (keydownWindows.has(target)) return;
   keydownWindows.add(target);
+  target.addEventListener(
+    "keydown",
+    (event) => {
+      if (isInsideKeybindingCapture(event.target)) return;
+      handleChordKeyDown(event, appAtomRegistry.get(primaryServerKeybindingsAtom));
+    },
+    true,
+  );
   target.addEventListener("keydown", (event) => dispatchCaptureKeyDown(event, target), true);
   target.addEventListener("keydown", (event) => dispatchKeyDown(event, target));
 }

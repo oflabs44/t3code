@@ -2,6 +2,7 @@ import {
   canonicalJsonDigest,
   type KeybindingRule,
   type KeybindingShortcut,
+  type KeybindingShortcutStep,
   type KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
   MAX_WHEN_EXPRESSION_DEPTH,
@@ -197,7 +198,20 @@ function normalizeKeyToken(token: string): string {
   return token;
 }
 
+// Steps are separated by whitespace that is not next to a "+" ("ctrl + b" stays one step).
+const KEYBINDING_STEP_SEPARATOR = /(?<![+\s])\s+(?![+\s])/;
+
+/** Parses "ctrl+b" or a two-step "ctrl+b n"; longer sequences are invalid. */
 export function parseKeybindingShortcut(value: string): KeybindingShortcut | null {
+  const steps = value.trim().split(KEYBINDING_STEP_SEPARATOR);
+  if (steps.length === 1) return parseKeybindingStep(value);
+  if (steps.length !== 2) return null;
+  const prefix = parseKeybindingStep(steps[0]!);
+  const shortcut = parseKeybindingStep(steps[1]!);
+  return prefix && shortcut ? { ...shortcut, prefix } : null;
+}
+
+function parseKeybindingStep(value: string): KeybindingShortcutStep | null {
   const rawTokens = value
     .toLowerCase()
     .split("+")
@@ -487,6 +501,23 @@ function sameWhenAst(
   }
 }
 
+export function sameShortcutStep(
+  left: KeybindingShortcutStep | undefined,
+  right: KeybindingShortcutStep | undefined,
+): boolean {
+  if (left === right) return true;
+  return (
+    left !== undefined &&
+    right !== undefined &&
+    left.key === right.key &&
+    left.metaKey === right.metaKey &&
+    left.ctrlKey === right.ctrlKey &&
+    left.shiftKey === right.shiftKey &&
+    left.altKey === right.altKey &&
+    left.modKey === right.modKey
+  );
+}
+
 function sameResolvedKeybindingRule(
   left: ResolvedKeybindingRule,
   right: ResolvedKeybindingRule,
@@ -499,6 +530,7 @@ function sameResolvedKeybindingRule(
     left.shortcut.shiftKey === right.shortcut.shiftKey &&
     left.shortcut.altKey === right.shortcut.altKey &&
     left.shortcut.modKey === right.shortcut.modKey &&
+    sameShortcutStep(left.shortcut.prefix, right.shortcut.prefix) &&
     sameWhenAst(left.whenAst, right.whenAst)
   );
 }
@@ -533,7 +565,10 @@ function groupByCommand(
 function shortcutModifierKey(shortcut: KeybindingShortcut, isMac: boolean): string {
   const meta = shortcut.metaKey || (isMac && shortcut.modKey);
   const ctrl = shortcut.ctrlKey || (!isMac && shortcut.modKey);
-  return `${meta ? 1 : 0}|${ctrl ? 1 : 0}|${shortcut.shiftKey ? 1 : 0}|${shortcut.altKey ? 1 : 0}`;
+  const prefix = shortcut.prefix
+    ? `${shortcutModifierKey(shortcut.prefix, isMac)}|${shortcut.prefix.key} `
+    : "";
+  return `${prefix}${meta ? 1 : 0}|${ctrl ? 1 : 0}|${shortcut.shiftKey ? 1 : 0}|${shortcut.altKey ? 1 : 0}`;
 }
 
 function groupByShortcutModifiers(

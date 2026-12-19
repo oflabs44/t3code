@@ -64,6 +64,23 @@ Each rule requires `key` and `command`, plus an optional `when` condition. Proje
 
 Join modifiers and keys with `+` (`mod`, `cmd`/`meta`, `ctrl`/`control`, `alt`/`option`, `shift`).
 
+### Two-step shortcuts
+
+Separate two steps with a space to press one key after another:
+
+```json
+[
+  { "key": "ctrl+b n", "command": "terminal.new" },
+  { "key": "ctrl+b b", "command": "sidebar.toggle" }
+]
+```
+
+- The first step of any two-step rule becomes a prefix. After you press it, a small hint waits about 1.5 seconds for the second key. `Esc`, the timeout, or a key with no rule ends the wait, and that key is not typed.
+- The prefix and the second key work while a terminal has focus too, so the shell never receives them.
+- A prefix no longer runs its own one-step rule. For example, `ctrl+b n` on Windows or Linux replaces the default `mod+b` sidebar toggle; bind it again as `ctrl+b b` to keep it.
+- The `when` condition applies to the second key. Only two steps are supported, and **Settings → Keybindings** records one step; edit the file for two-step rules.
+- Desktop menu shortcuts, browser preview tabs, and hardware keyboards on iPad and Android do not support two-step shortcuts.
+
 ### When conditions
 
 Available context keys: `terminalFocus`, `terminalOpen`, `previewFocus`, `previewOpen`, `rightPanelOpen`, `modelPickerOpen`, `usagePageOpen`, `composerFocus`, `draftThreadRoute`, `turnRunning`, `composerEmpty`, `editableFocus`, `isMac`, `isWeb`, `isDesktop`. Unknown keys evaluate to `false`.
@@ -98,7 +115,7 @@ The last matching rule in `keybindings.json` wins, even across different command
 
 - `mod+w` (desktop) closes the focused terminal, the selected range of right-panel tabs, or the active tab if there is no range. On web, browsers intercept `mod+w`. Rebind `rightPanel.close` and `terminal.close` to a shortcut such as `alt+w`.
 - `mod+shift+t`: Reopens the last closed panel tab (files, diffs, PRs, browsers, devices) in order. Browser tabs reopen as fresh sessions. Rebind on web if your browser intercepts it.
-- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS).
+- Keep `!terminalFocus` when remapping shortcuts that shouldn't intercept terminal input. `sidebar.toggle` ignores `Ctrl+B` inside terminals so `tmux` keeps its prefix (`Cmd+B` still works on macOS). A [two-step shortcut](#two-step-shortcuts) prefix takes its key from terminals too.
 
 ## Desktop quit shortcut
 

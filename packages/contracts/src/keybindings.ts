@@ -170,13 +170,22 @@ const KeybindingShortcutKey = Schema.String.check(
   Schema.isMaxLength(MAX_KEYBINDING_VALUE_LENGTH),
 );
 
-export const KeybindingShortcut = Schema.Struct({
+const keybindingShortcutStepFields = {
   key: KeybindingShortcutKey,
   metaKey: Schema.Boolean,
   ctrlKey: Schema.Boolean,
   shiftKey: Schema.Boolean,
   altKey: Schema.Boolean,
   modKey: Schema.Boolean,
+};
+
+export const KeybindingShortcutStep = Schema.Struct(keybindingShortcutStepFields);
+export type KeybindingShortcutStep = typeof KeybindingShortcutStep.Type;
+
+/** One key press, or with `prefix` the second press of a two-step shortcut ("ctrl+b n"). */
+export const KeybindingShortcut = Schema.Struct({
+  ...keybindingShortcutStepFields,
+  prefix: Schema.optional(KeybindingShortcutStep),
 });
 export type KeybindingShortcut = typeof KeybindingShortcut.Type;
 

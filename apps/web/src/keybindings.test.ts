@@ -572,6 +572,34 @@ describe("isRichTextFormattingShortcut", () => {
   });
 });
 
+describe("two-step shortcuts", () => {
+  const bindings = mergeWithDefaultKeybindings(
+    compileResolvedKeybindingsConfig([{ key: "ctrl+b n", command: "terminal.new" }]),
+  );
+
+  it("never fire on one key, and their prefix shadows its one-step rule", () => {
+    const options = { platform: "Linux", context: { terminalFocus: true } };
+    assert.isNull(resolveShortcutCommand(event({ key: "n" }), bindings, options));
+    assert.isNull(resolveShortcutCommand(event({ key: "b", ctrlKey: true }), bindings, options));
+    assert.isFalse(isSidebarToggleShortcut(event({ key: "b", ctrlKey: true }), bindings, options));
+    assert.isNull(shortcutLabelForCommand(bindings, "sidebar.toggle", "Linux"));
+    // Cmd+B is no prefix on macOS, so the default sidebar toggle stays.
+    assert.strictEqual(shortcutLabelForCommand(bindings, "sidebar.toggle", "MacIntel"), "\u2318B");
+  });
+
+  it("label both steps", () => {
+    const context = { terminalFocus: true };
+    assert.strictEqual(
+      shortcutLabelForCommand(bindings, "terminal.new", { platform: "Linux", context }),
+      "Ctrl+B N",
+    );
+    assert.strictEqual(
+      shortcutLabelForCommand(bindings, "terminal.new", { platform: "MacIntel", context }),
+      "\u2303B N",
+    );
+  });
+});
+
 describe("isSidebarToggleShortcut", () => {
   it("leaves Ctrl+B to a focused terminal, where it is the tmux prefix", () => {
     const ctrlB = event({ key: "b", ctrlKey: true });
