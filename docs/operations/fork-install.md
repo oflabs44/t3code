@@ -54,6 +54,12 @@ The desktop app has its own profile and data, starts its own server on port 3780
 
 Ola Code has its own icon: a white ring with a `>_` prompt on teal. It is easy to tell apart from T3 Code in the launcher, the taskbar, and the browser tab. The source is [`assets/ola-code/icon.svg`](../../assets/ola-code/icon.svg); `sh assets/ola-code/generate.sh` renders the app icon and favicons from it.
 
+## Theme
+
+The install makes OpenCode the default theme of the Ola Code server. It uses the exact colors of opencode's own desktop theme (`oc-2` in opencode v2.6.6), in light and dark. The file is [`assets/ola-code/themes/opencode.json`](../../assets/ola-code/themes/opencode.json). Later installs update it but do not switch anyone's theme.
+
+Server themes apply only in clients that the Ola Code server serves (its own web app and the Ola Code desktop app). In the official apps on another machine, choose **Settings → Appearance → Add theme** and import that file once. The iPhone app does not support custom themes.
+
 ## Remove Ola Code
 
 ```sh
