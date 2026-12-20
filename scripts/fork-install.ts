@@ -184,6 +184,25 @@ function prepareServiceEnv(home: string, port: string) {
   NodeFS.writeFileSync(file, `${current}${separator}${added.join("\n")}\n`, { mode: 0o600 });
 }
 
+/**
+ * Publishes the fork's themes on its server. A new theme also becomes the default; an update
+ * only replaces the file, so nobody's theme choice changes.
+ */
+function publishThemes(home: string, executable: string, env: ReturnType<typeof childEnv>) {
+  const source = NodePath.join(repoRoot, "assets/ola-code/themes");
+  const target = NodePath.join(home, "userdata", "themes");
+  for (const name of NodeFS.readdirSync(source).filter((file) => file.endsWith(".json"))) {
+    const published = NodePath.join(target, name);
+    if (!NodeFS.existsSync(published)) {
+      run(executable, ["theme", "set", NodePath.join(source, name), "--base-dir", home], env);
+      continue;
+    }
+    // Clients read the folder while the server runs; replace the file in one step.
+    NodeFS.copyFileSync(NodePath.join(source, name), `${published}.tmp`);
+    NodeFS.renameSync(`${published}.tmp`, published);
+  }
+}
+
 async function installServer(flags: Record<string, string | undefined>) {
   if (process.platform !== "linux") fail("This installer supports Linux only.");
   const home = NodePath.resolve(
@@ -212,9 +231,10 @@ async function installServer(flags: Record<string, string | undefined>) {
     try {
       run(executable, ["install"], env);
       run(executable, ["service", "install", "--base-dir", home], env);
+      publishThemes(home, executable, env);
     } catch {
       fail(
-        `${version} is unpacked in ${versionDir}, but setting up the command or service failed (see above). Run this command again to retry.`,
+        `${version} is unpacked in ${versionDir}, but setting up the command, service, or theme failed (see above). Run this command again to retry.`,
       );
     }
     step(
